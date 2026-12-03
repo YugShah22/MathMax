@@ -13,7 +13,24 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pymongo.errors import PyMongoError
 
-from app.api.routes import auth, health, examinations, questions, answer_keys, rubrics, documents
+from app.api.routes import (
+    auth,
+    health,
+    examinations,
+    questions,
+    answer_keys,
+    rubrics,
+    documents,
+    subjects,
+    papers,
+    submissions,
+    enrollments,
+    reevaluations,
+    results,
+    analytics,
+    export,
+    uploads,
+)
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.db.client import close_mongo_connection, connect_to_mongo, get_database
@@ -104,6 +121,15 @@ def create_app() -> FastAPI:
     app.include_router(answer_keys.router, prefix=prefix)
     app.include_router(rubrics.router, prefix=prefix)
     app.include_router(documents.router, prefix=prefix)
+    app.include_router(subjects.router, prefix=prefix)
+    app.include_router(papers.router, prefix=prefix)
+    app.include_router(submissions.router, prefix=prefix)
+    app.include_router(enrollments.router, prefix=prefix)
+    app.include_router(reevaluations.router, prefix=prefix)
+    app.include_router(results.router, prefix=prefix)
+    app.include_router(analytics.router, prefix=prefix)
+    app.include_router(export.router, prefix=prefix)
+    app.include_router(uploads.router, prefix=prefix)
 
     return app
 

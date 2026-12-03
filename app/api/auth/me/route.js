@@ -1,7 +1,5 @@
-import { getUser, json, errorJson } from '@/app/lib/auth';
+import { goneResponse } from '@/app/lib/deprecatedRoute';
 
 export async function GET() {
-  const user = await getUser();
-  if (!user) return errorJson('Not authenticated', 401);
-  return json({ user });
+  return goneResponse();
 }

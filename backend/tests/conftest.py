@@ -63,6 +63,9 @@ class MockUserRepository:
     def find_by_id(self, user_id: str) -> User | None:
         return self._store.get(user_id)
 
+    def find_by_ids(self, user_ids: list[str]) -> list[User]:
+        return [self._store[uid] for uid in user_ids if uid in self._store]
+
     def email_exists(self, email: str) -> bool:
         return self.find_by_email(email) is not None
 
@@ -107,11 +110,24 @@ def client(mock_repo: MockUserRepository) -> TestClient:
     from app.api.dependencies.phase2 import (
         get_exam_repo, get_question_repo, get_answer_key_repo, get_rubric_repo, get_document_repo,
     )
+    from app.api.dependencies.academic import (
+        get_subject_repo, get_paper_repo, get_submission_repo, get_enrollment_repo, get_reeval_repo,
+    )
     from tests.conftest_phase2 import (
         MockExaminationRepository, MockQuestionRepository,
         MockAnswerKeyRepository, MockRubricRepository, MockDocumentRepository,
     )
+    from tests.conftest_academic import (
+        MockSubjectRepository, MockPaperRepository,
+        MockSubmissionRepository, MockEnrollmentRepository, MockReevaluationRepository,
+    )
     from app.main import app
+
+    sub_repo = MockSubjectRepository()
+    paper_repo = MockPaperRepository()
+    submission_repo = MockSubmissionRepository()
+    enrollment_repo = MockEnrollmentRepository()
+    reeval_repo = MockReevaluationRepository()
 
     app.dependency_overrides[get_user_repo] = lambda: mock_repo
     app.dependency_overrides[get_exam_repo] = lambda: MockExaminationRepository()
@@ -119,6 +135,11 @@ def client(mock_repo: MockUserRepository) -> TestClient:
     app.dependency_overrides[get_answer_key_repo] = lambda: MockAnswerKeyRepository()
     app.dependency_overrides[get_rubric_repo] = lambda: MockRubricRepository()
     app.dependency_overrides[get_document_repo] = lambda: MockDocumentRepository()
+    app.dependency_overrides[get_subject_repo] = lambda: sub_repo
+    app.dependency_overrides[get_paper_repo] = lambda: paper_repo
+    app.dependency_overrides[get_submission_repo] = lambda: submission_repo
+    app.dependency_overrides[get_enrollment_repo] = lambda: enrollment_repo
+    app.dependency_overrides[get_reeval_repo] = lambda: reeval_repo
 
     with (
         patch("app.main.connect_to_mongo"),

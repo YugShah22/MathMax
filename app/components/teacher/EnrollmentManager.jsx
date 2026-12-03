@@ -71,12 +71,12 @@ export default function EnrollmentManager() {
             <div key={e.id || e._id} className={styles.reevalRow}>
               <div className={styles.reevalLeft}>
                 <div className={styles.reevalHeader}>
-                  <span className={styles.sheetName}>{e.studentName}</span>
+                  <span className={styles.sheetName}>{e.studentName || e.student}</span>
                   <Badge label={e.status.charAt(0).toUpperCase() + e.status.slice(1)} {...ss} />
                 </div>
                 <div className={styles.sheetMeta}>
                   {e.studentEmail} · {e.subject}
-                  <span style={{ color: e.subjectColor, marginLeft: 6, fontWeight: 600 }}>●</span>
+                  <span style={{ color: e.subjectColor || '#7c3aed', marginLeft: 6, fontWeight: 600 }}>●</span>
                 </div>
               </div>
               {e.status === 'pending' && (

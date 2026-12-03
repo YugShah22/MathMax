@@ -187,7 +187,7 @@ export default function StudentHome({ username = 'Student' }) {
       ts: new Date(r.date || r.submittedAt),
     })),
     ...papers
-      .filter(p => p.submitted && p.submissionStatus !== 'graded')
+      .filter(p => p.submitted && (p.submissionStatus ?? p.status) !== 'graded')
       .map(p => ({
         type: 'submitted',
         text: `Submitted ${p.title}`,

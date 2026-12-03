@@ -1,2 +1,37 @@
-# backend/app/api/routes/__init__.py
+from app.api.routes import (
+    auth,
+    health,
+    examinations,
+    questions,
+    answer_keys,
+    rubrics,
+    documents,
+    subjects,
+    papers,
+    submissions,
+    enrollments,
+    reevaluations,
+    results,
+    analytics,
+    export,
+    uploads,
+)
 
+__all__ = [
+    "auth",
+    "health",
+    "examinations",
+    "questions",
+    "answer_keys",
+    "rubrics",
+    "documents",
+    "subjects",
+    "papers",
+    "submissions",
+    "enrollments",
+    "reevaluations",
+    "results",
+    "analytics",
+    "export",
+    "uploads",
+]

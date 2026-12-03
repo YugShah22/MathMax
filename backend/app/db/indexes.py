@@ -42,6 +42,7 @@ def ensure_indexes(db: Database) -> None:
     _documents_indexes(db)
     _document_pages_indexes(db)
     _processing_jobs_indexes(db)
+    _academic_indexes(db)
     logger.info("Database indexes verified.")
 
 
@@ -137,4 +138,40 @@ def _processing_jobs_indexes(db: Database) -> None:
         IndexModel([("student_id", ASCENDING)], name="ix_proc_jobs_student_id"),
         IndexModel([("status", ASCENDING)], name="ix_proc_jobs_status"),
         IndexModel([("created_at", DESCENDING)], name="ix_proc_jobs_created_at"),
+    ])
+
+
+# ── Migrated Academic Collections ─────────────────────────────────────────────
+
+def _academic_indexes(db: Database) -> None:
+    _safe_create_indexes(db["subjects"], [
+        IndexModel([("teacherId", ASCENDING)], name="ix_subjects_teacher_id"),
+        IndexModel([("joinCode", ASCENDING)], unique=True, sparse=True, name="ux_subjects_join_code"),
+        IndexModel([("createdAt", DESCENDING)], name="ix_subjects_created_at"),
+    ])
+    _safe_create_indexes(db["papers"], [
+        IndexModel([("subjectId", ASCENDING)], name="ix_papers_subject_id"),
+        IndexModel([("teacherId", ASCENDING)], name="ix_papers_teacher_id"),
+        IndexModel([("code", ASCENDING)], unique=True, name="ux_papers_code"),
+        IndexModel([("deadline", ASCENDING)], name="ix_papers_deadline"),
+        IndexModel([("createdAt", DESCENDING)], name="ix_papers_created_at"),
+    ])
+    _safe_create_indexes(db["submissions"], [
+        IndexModel([("paperId", ASCENDING), ("studentId", ASCENDING)], unique=True, name="ux_submissions_paper_student"),
+        IndexModel([("studentId", ASCENDING)], name="ix_submissions_student_id"),
+        IndexModel([("paperId", ASCENDING)], name="ix_submissions_paper_id"),
+        IndexModel([("status", ASCENDING)], name="ix_submissions_status"),
+        IndexModel([("gradedAt", DESCENDING)], name="ix_submissions_graded_at"),
+    ])
+    _safe_create_indexes(db["enrollments"], [
+        IndexModel([("subjectId", ASCENDING), ("studentId", ASCENDING)], unique=True, name="ux_enrollments_subject_student"),
+        IndexModel([("studentId", ASCENDING)], name="ix_enrollments_student_id"),
+        IndexModel([("subjectId", ASCENDING)], name="ix_enrollments_subject_id"),
+        IndexModel([("status", ASCENDING)], name="ix_enrollments_status"),
+    ])
+    _safe_create_indexes(db["reevaluations"], [
+        IndexModel([("submissionId", ASCENDING), ("question", ASCENDING), ("studentId", ASCENDING)], name="ix_reevals_sub_q_student"),
+        IndexModel([("paperId", ASCENDING)], name="ix_reevals_paper_id"),
+        IndexModel([("studentId", ASCENDING)], name="ix_reevals_student_id"),
+        IndexModel([("status", ASCENDING)], name="ix_reevals_status"),
     ])

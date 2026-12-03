@@ -115,27 +115,30 @@ export default function StudentSubjects({ onGoToPapers }) {
             Enrolled
           </div>
           <div className={styles.subjectGrid} style={{ marginBottom: 28 }}>
-            {approved.map(e => (
-              <div
-                key={e.id}
-                className={styles.subjectCard}
-                style={{ cursor: onGoToPapers ? 'pointer' : 'default' }}
-                onClick={() => onGoToPapers && onGoToPapers({ subjectId: e.subjectId, name: e.subject, color: e.subjectColor })}
-              >
-                <div className={styles.subjectAccent} style={{ background: e.subjectColor }} />
-                <div className={styles.subjectCardBody}>
-                  <div className={styles.subjectInitial} style={{ background: e.subjectColor + '1a', color: e.subjectColor }}>{e.subject[0]}</div>
-                  <div className={styles.subjectInfo}>
-                    <div className={styles.subjectName}>{e.subject}</div>
-                    <div className={styles.subjectMeta}>by {e.teacherName}</div>
-                    {onGoToPapers && (
-                      <div style={{ fontSize: '0.7rem', color: 'rgba(167,139,250,0.5)', marginTop: 3 }}>Click to view papers →</div>
-                    )}
+            {approved.map(e => {
+              const col = e.subjectColor || e.color || '#7c3aed';
+              return (
+                <div
+                  key={e.id}
+                  className={styles.subjectCard}
+                  style={{ cursor: onGoToPapers ? 'pointer' : 'default' }}
+                  onClick={() => onGoToPapers && onGoToPapers({ subjectId: e.subjectId, name: e.subject, color: col })}
+                >
+                  <div className={styles.subjectAccent} style={{ background: col }} />
+                  <div className={styles.subjectCardBody}>
+                    <div className={styles.subjectInitial} style={{ background: col + '1a', color: col }}>{(e.subject || '?')[0]}</div>
+                    <div className={styles.subjectInfo}>
+                      <div className={styles.subjectName}>{e.subject}</div>
+                      <div className={styles.subjectMeta}>by {e.teacherName}</div>
+                      {onGoToPapers && (
+                        <div style={{ fontSize: '0.7rem', color: 'rgba(167,139,250,0.5)', marginTop: 3 }}>Click to view papers →</div>
+                      )}
+                    </div>
+                    <Badge label="Enrolled" {...STATUS_STYLE.approved} />
                   </div>
-                  <Badge label="Enrolled" {...STATUS_STYLE.approved} />
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </>
       )}
@@ -147,19 +150,22 @@ export default function StudentSubjects({ onGoToPapers }) {
             Pending approval
           </div>
           <div className={styles.subjectGrid} style={{ marginBottom: 28 }}>
-            {pending.map(e => (
-              <div key={e.id} className={styles.subjectCard} style={{ cursor: 'default', opacity: 0.7 }}>
-                <div className={styles.subjectAccent} style={{ background: e.subjectColor }} />
-                <div className={styles.subjectCardBody}>
-                  <div className={styles.subjectInitial} style={{ background: e.subjectColor + '1a', color: e.subjectColor }}>{e.subject[0]}</div>
-                  <div className={styles.subjectInfo}>
-                    <div className={styles.subjectName}>{e.subject}</div>
-                    <div className={styles.subjectMeta}>Waiting for {e.teacherName}</div>
+            {pending.map(e => {
+              const col = e.subjectColor || e.color || '#7c3aed';
+              return (
+                <div key={e.id} className={styles.subjectCard} style={{ cursor: 'default', opacity: 0.7 }}>
+                  <div className={styles.subjectAccent} style={{ background: col }} />
+                  <div className={styles.subjectCardBody}>
+                    <div className={styles.subjectInitial} style={{ background: col + '1a', color: col }}>{(e.subject || '?')[0]}</div>
+                    <div className={styles.subjectInfo}>
+                      <div className={styles.subjectName}>{e.subject}</div>
+                      <div className={styles.subjectMeta}>Waiting for {e.teacherName}</div>
+                    </div>
+                    <Badge label="Pending" {...STATUS_STYLE.pending} />
                   </div>
-                  <Badge label="Pending" {...STATUS_STYLE.pending} />
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </>
       )}

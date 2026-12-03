@@ -43,7 +43,7 @@ export default function SheetDetail({ paper, subject, sheet, onBack }) {
       <div className={styles.pageHeader}>
         <div>
           <div className={styles.subjectBadge} style={{ background: subject.color + '1a', color: subject.color, borderColor: subject.color + '44' }}>{subject.name}</div>
-          <h1 className={styles.pageTitle}>{sheet.studentName || 'Student'}</h1>
+          <h1 className={styles.pageTitle}>{sheet.studentName || sheet.student || 'Student'}</h1>
           <p className={styles.pageSubtitle}>{paper.title}</p>
         </div>
         <div style={{ textAlign: 'center' }}>

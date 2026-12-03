@@ -8,6 +8,8 @@ from __future__ import annotations
 import io
 import logging
 import os
+import re
+import time
 import uuid
 from pathlib import Path
 
@@ -202,3 +204,67 @@ def resolve_file_path(storage_key: str) -> Path | None:
         return None
     path = get_upload_root() / storage_key
     return path if path.exists() else None
+
+
+# ── Unified Academic Upload Helpers (migrated legacy upload flow) ─────────────
+
+def get_academic_upload_root() -> Path:
+    """Return the workspace-root uploads directory for academic papers and submissions."""
+    env_dir = os.environ.get("ACADEMIC_UPLOAD_DIR")
+    if env_dir:
+        root = Path(env_dir)
+    else:
+        cwd = Path.cwd()
+        root = (cwd.parent / "uploads") if cwd.name == "backend" else (cwd / "uploads")
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def save_academic_file(data: bytes, original_filename: str, upload_type: str = "general") -> str:
+    """
+    Save validated academic upload bytes under uploads/{type}/{timestamp}_{uuid}_{safeName}{ext}.
+    Returns the relative path 'uploads/{type}/{stored_name}'.
+    """
+    safe_type = re.sub(r"[^a-zA-Z0-9_-]", "_", upload_type or "general") or "general"
+    ext = Path(original_filename).suffix.lower()
+    base_name = Path(original_filename).stem
+    safe_base = re.sub(r"[^a-zA-Z0-9._-]", "_", base_name) or "file"
+    timestamp = int(time.time() * 1000)
+    stored_name = f"{timestamp}_{uuid.uuid4().hex[:8]}_{safe_base}{ext}"
+
+    root = get_academic_upload_root()
+    target_dir = root / safe_type
+    target_dir.mkdir(parents=True, exist_ok=True)
+    dest = target_dir / stored_name
+    dest.write_bytes(data)
+
+    relative_path = f"uploads/{safe_type}/{stored_name}"
+    logger.info("Saved academic upload: %s", relative_path)
+    return relative_path
+
+
+def resolve_academic_file_path(relative_path: str | None) -> Path | None:
+    """Resolve an academic relative path ('uploads/{type}/{file}') safely, or None."""
+    if not relative_path or ".." in relative_path:
+        return None
+    norm = relative_path.replace("\\", "/").lstrip("/")
+    if not norm.startswith("uploads/"):
+        return None
+    sub_path = norm[len("uploads/"):]
+    root = get_academic_upload_root().resolve()
+    candidate = (root / sub_path).resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError:
+        return None
+    return candidate if candidate.is_file() else None
+
+
+def delete_academic_file(relative_path: str | None) -> bool:
+    """Delete a stored academic file by its relative path. Returns True if deleted."""
+    path = resolve_academic_file_path(relative_path)
+    if path and path.exists():
+        path.unlink()
+        logger.info("Deleted academic upload: %s", relative_path)
+        return True
+    return False

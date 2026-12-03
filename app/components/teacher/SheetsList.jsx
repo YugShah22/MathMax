@@ -60,7 +60,7 @@ export default function SheetsList({ paper, subject, onViewSheet }) {
           return (
             <div key={s.id} className={styles.sheetRow}>
               <div className={styles.sheetRowLeft}>
-                <div className={styles.sheetName}>{s.studentName}</div>
+                <div className={styles.sheetName}>{s.studentName || s.student || 'Student'}</div>
                 <div className={styles.sheetMeta}>
                   {s.status === 'graded' ? 'AI graded' : s.status} · {new Date(s.submittedAt).toLocaleDateString('en-IN')}
                 </div>

@@ -34,6 +34,8 @@ export default function UploadQPForm({ subject, onCancel, onCreated }) {
         subjectId: subject.id || subject._id,
         title: title.trim(),
         deadline: deadline || null,
+        qpPath: qpUpload.filePath,
+        solutionPath: solPath,
       });
 
       const paper = { ...data.paper, id: data.paper._id || data.paper.id };

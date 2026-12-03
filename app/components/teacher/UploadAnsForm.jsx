@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { uploadFile } from '@/app/lib/api';
+import { uploadFile, updatePaper } from '@/app/lib/api';
 import FileDropZone from '@/app/components/ui/FileDropZone';
 import { DeadlineBadge } from '@/app/components/ui/Badge';
 import { PrimaryButton, GhostButton } from '@/app/components/ui/Button';
@@ -17,8 +17,8 @@ export default function UploadAnsForm({ paper, subject, onCancel }) {
     setLoading(true);
     setError('');
     try {
-      await uploadFile(file, 'solution');
-      // TODO: update paper.solutionPath via API when endpoint is available
+      const uploaded = await uploadFile(file, 'solution');
+      await updatePaper(paper.id || paper._id, { solutionPath: uploaded.filePath });
       setDone(true);
     } catch (err) {
       setError(err.message);

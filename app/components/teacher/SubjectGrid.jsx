@@ -208,18 +208,27 @@ export default function SubjectGrid({ subjects, onSetSubjects, onSelect }) {
               <div className={styles.subjectInfo}>
                 <div className={styles.subjectName}>{s.name}</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap', marginTop: 2 }}>
-                  <span style={{ fontSize: '0.73rem', color: 'rgba(245,245,255,0.35)', whiteSpace: 'nowrap' }}>
-                    {s.papers} paper{s.papers !== 1 ? 's' : ''} · {s.enrolled || 0} student{(s.enrolled || 0) !== 1 ? 's' : ''}
-                  </span>
-                  {(s.pendingRequests || 0) > 0 && (
-                    <span style={{
-                      fontSize: '0.65rem', fontWeight: 700, color: '#f59e0b',
-                      background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.28)',
-                      borderRadius: 20, padding: '1px 7px', whiteSpace: 'nowrap', flexShrink: 0,
-                    }}>
-                      {s.pendingRequests} pending
-                    </span>
-                  )}
+                  {(() => {
+                    const paperCount = s.paperCount ?? s.papers ?? 0;
+                    const enrolledCount = s.enrolledCount ?? s.enrolled ?? 0;
+                    const pendingCount = s.pendingCount ?? s.pendingRequests ?? 0;
+                    return (
+                      <>
+                        <span style={{ fontSize: '0.73rem', color: 'rgba(245,245,255,0.35)', whiteSpace: 'nowrap' }}>
+                          {paperCount} paper{paperCount !== 1 ? 's' : ''} · {enrolledCount} student{enrolledCount !== 1 ? 's' : ''}
+                        </span>
+                        {pendingCount > 0 && (
+                          <span style={{
+                            fontSize: '0.65rem', fontWeight: 700, color: '#f59e0b',
+                            background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.28)',
+                            borderRadius: 20, padding: '1px 7px', whiteSpace: 'nowrap', flexShrink: 0,
+                          }}>
+                            {pendingCount} pending
+                          </span>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
                 {s.joinCode && (
                   <div style={{ marginTop: 5, display: 'flex', alignItems: 'center', gap: 5 }}>

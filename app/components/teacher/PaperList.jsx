@@ -180,7 +180,14 @@ export default function PaperList({ papers, setPapers, subject, onUploadQP, onSh
                 <div className={styles.paperDot} style={{ background: subject.color }} />
                 <div style={{ flex: 1 }}>
                   <div className={styles.paperTitle}>{p.title}</div>
-                  <div className={styles.paperMeta}>{p.date} · {p.submissions} submission{p.submissions !== 1 ? 's' : ''}</div>
+                  {(() => {
+                    const subCount = p.submissionCount ?? p.submissions ?? 0;
+                    return (
+                      <div className={styles.paperMeta}>
+                        {p.date ? `${p.date} · ` : ''}{subCount} submission{subCount !== 1 ? 's' : ''}
+                      </div>
+                    );
+                  })()}
                   <div className={styles.paperCode}>
                     Code: <span className={styles.codeChip}>{p.code}</span>
                     <button className={styles.copyBtn} onClick={() => onCopyCode(p.code)} title="Copy">{COPY_ICON}</button>

@@ -1,10 +1,11 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { getDeadlines } from '@/app/lib/api';
+import { categorizePapers } from '@/app/lib/paperCategories';
 import { dlStatus } from '@/app/lib/deadlineUtils';
 import styles from '@/app/components/shared/dashboard.module.css';
 
-const TABS = ['Forthcoming', 'Past due', 'Submitted'];
+const TABS = ['Forthcoming', 'Past due', 'No deadline', 'Submitted'];
 
 /** Format "5 May · Tuesday" */
 function dateHeader(isoStr) {
@@ -42,6 +43,7 @@ function scoreColor(s) {
 
 function AssignmentCard({ item, onClick, submitted }) {
   const color = item.subjectColor || '#6d28d9';
+  const subStatus = item.submissionStatus ?? item.status;
   return (
     <div
       onClick={onClick}
@@ -53,7 +55,7 @@ function AssignmentCard({ item, onClick, submitted }) {
         cursor: onClick ? 'pointer' : 'default',
         transition: 'border-color 0.15s, background 0.15s',
         marginBottom: 8,
-        opacity: submitted && item.submissionStatus === 'graded' ? 0.8 : 1,
+        opacity: submitted && subStatus === 'graded' ? 0.8 : 1,
       }}
       onMouseEnter={e => {
         if (!onClick) return;
@@ -81,13 +83,13 @@ function AssignmentCard({ item, onClick, submitted }) {
           fontSize: '0.9rem', fontWeight: 700,
           color: submitted ? 'rgba(245,245,255,0.6)' : '#f5f5ff',
           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          textDecoration: submitted && item.submissionStatus === 'graded' ? 'none': 'none',
+          textDecoration: submitted && subStatus === 'graded' ? 'none': 'none',
         }}>
           {item.title}
         </div>
         <div style={{ fontSize: '0.74rem', color: 'rgba(245,245,255,0.35)', marginTop: 3 }}>
           {submitted
-            ? `Submitted · ${item.submissionStatus === 'graded' ? 'Graded' : 'Awaiting grading'}`
+            ? `Submitted · ${subStatus === 'graded' ? 'Graded' : 'Awaiting grading'}`
             : item.deadline ? dueTime(item.deadline) : 'No deadline set'}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
@@ -103,7 +105,7 @@ function AssignmentCard({ item, onClick, submitted }) {
       </div>
 
       {/* Score badge for graded */}
-      {submitted && item.submissionStatus === 'graded' && item.score !== null && (
+      {submitted && subStatus === 'graded' && item.score !== null && (
         <div style={{
           fontFamily: "'JetBrains Mono',monospace", fontSize: '1rem', fontWeight: 900,
           color: scoreColor(item.score), flexShrink: 0,
@@ -211,24 +213,26 @@ export default function PapersView({ onUpload, onResult, filterSubject }) {
     );
   }
 
-  // Apply subject filter if coming from a subject card click
-  const visiblePapers = filterSubject
-    ? papers.filter(p => p.subjectId === filterSubject.subjectId)
-    : papers;
-
   const NOW  = Date.now();
   const WEEK = 7 * 24 * 3600 * 1000;
 
-  const forthcoming = visiblePapers.filter(p => !p.submitted && p.deadline && new Date(p.deadline) > new Date());
-  const pastDue     = visiblePapers.filter(p => !p.submitted && p.deadline && new Date(p.deadline) <= new Date());
-  const submitted   = visiblePapers.filter(p => p.submitted);
+  const { visiblePapers, forthcoming, pastDue, noDeadline, submitted } = categorizePapers(
+    papers,
+    filterSubject,
+    new Date(NOW)
+  );
 
   const soon    = groupByDate(forthcoming.filter(p => new Date(p.deadline).getTime() - NOW <= WEEK));
   const further = groupByDate(forthcoming.filter(p => new Date(p.deadline).getTime() - NOW >  WEEK));
   const pastGrp = groupByDate(pastDue);
 
   const noEnrollments = papers.length === 0;
-  const counts = { Forthcoming: forthcoming.length, 'Past due': pastDue.length, Submitted: submitted.length };
+  const counts = {
+    Forthcoming: forthcoming.length,
+    'Past due': pastDue.length,
+    'No deadline': noDeadline.length,
+    Submitted: submitted.length,
+  };
 
   return (
     <div className={styles.fadeIn}>
@@ -303,20 +307,52 @@ export default function PapersView({ onUpload, onResult, filterSubject }) {
           : pastGrp.map((g, i) => <DateGroup key={i} group={g} onClick={null} />)
       )}
 
+      {/* ── NO DEADLINE ── */}
+      {tab === 'No deadline' && (
+        noDeadline.length === 0
+          ? <EmptyTab label="No deadline" noEnrollments={noEnrollments} />
+          : (
+            <div>
+              {noDeadline.map((p, i) => (
+                <AssignmentCard
+                  key={p.id || i}
+                  item={p}
+                  onClick={() => onUpload(p)}
+                />
+              ))}
+            </div>
+          )
+      )}
+
       {/* ── SUBMITTED ── */}
       {tab === 'Submitted' && (
         submitted.length === 0
           ? <EmptyTab label="Submitted" noEnrollments={noEnrollments} />
           : (
             <div>
-              {submitted.map((p, i) => (
-                <AssignmentCard
-                  key={i}
-                  item={p}
-                  onClick={p.submissionStatus === 'graded' && p.score !== null ? () => onResult({ id: p.id, paper: p.title, subject: p.subject, subjectColor: p.subjectColor, score: p.score, date: '' }) : null}
-                  submitted
-                />
-              ))}
+              {submitted.map((p, i) => {
+                const subStatus = p.submissionStatus ?? p.status;
+                return (
+                  <AssignmentCard
+                    key={i}
+                    item={p}
+                    onClick={subStatus === 'graded' && p.score !== null && p.submissionId
+                      ? () => onResult({
+                          id: p.submissionId,
+                          paper: p.title,
+                          code: p.code,
+                          subject: p.subject,
+                          subjectColor: p.subjectColor,
+                          score: p.score,
+                          feedback: p.feedback,
+                          qBreakdown: p.qBreakdown,
+                          date: p.date || '',
+                        })
+                      : null}
+                    submitted
+                  />
+                );
+              })}
             </div>
           )
       )}

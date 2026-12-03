@@ -82,6 +82,19 @@ class UserRepository:
         doc = self._col.find_one({"_id": oid})
         return _doc_to_user(doc) if doc else None
 
+    def find_by_ids(self, user_ids: list[str]) -> list[User]:
+        """Return all users matching the given IDs."""
+        if not user_ids:
+            return []
+        oids: list[ObjectId | str] = []
+        for uid in user_ids:
+            try:
+                oids.append(ObjectId(uid))
+            except Exception:
+                oids.append(uid)
+        cursor = self._col.find({"_id": {"$in": oids}})
+        return [_doc_to_user(doc) for doc in cursor]
+
     def email_exists(self, email: str) -> bool:
         """Return True if any user with this email already exists."""
         return self._col.count_documents({"email": email.lower().strip()}, limit=1) > 0

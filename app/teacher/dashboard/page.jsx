@@ -113,11 +113,11 @@ export default function TeacherDashboard() {
   const handlePaperCreated = (newPaper) => {
     setPapers(prev => [newPaper, ...prev]);
     // Also update the subject count in the grid
-    setSubjects(prev => prev.map(s =>
-      (s.id || s._id) === (selSubject?.id || selSubject?._id)
-        ? { ...s, papers: (s.papers || 0) + 1 }
-        : s
-    ));
+    setSubjects(prev => prev.map(s => {
+      if ((s.id || s._id) !== (selSubject?.id || selSubject?._id)) return s;
+      const nextCount = (s.paperCount ?? s.papers ?? 0) + 1;
+      return { ...s, paperCount: nextCount, papers: nextCount };
+    }));
     nav('papers', selSubject, null);
     showToast(`Paper "${newPaper.title}" created — code: ${newPaper.code}`);
   };

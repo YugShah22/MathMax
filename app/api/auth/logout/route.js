@@ -1,8 +1,5 @@
-import { json } from '@/app/lib/auth';
-import { cookies } from 'next/headers';
+import { goneResponse } from '@/app/lib/deprecatedRoute';
 
 export async function POST() {
-  const cookieStore = await cookies();
-  cookieStore.set('mm_token', '', { httpOnly: true, maxAge: 0, path: '/' });
-  return json({ ok: true });
+  return goneResponse();
 }

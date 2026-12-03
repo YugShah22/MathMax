@@ -36,13 +36,25 @@ async function request(url, options = {}) {
  * @returns {{ filePath: string }}
  */
 export async function uploadFile(file, type = 'general') {
+  const token = typeof window !== 'undefined' ? sessionStorage.getItem('mm_token') : null;
+  const authHeader = token ? { Authorization: `Bearer ${token}` } : {};
   const form = new FormData();
   form.append('file', file);
   form.append('type', type);
-  const res = await fetch('/api/upload', { method: 'POST', body: form });
+  const res = await fetch('/api/v1/upload', {
+    method: 'POST',
+    headers: { ...authHeader },
+    body: form,
+  });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'Upload failed');
+    let msg = data.detail || data.error || 'Upload failed';
+    if (Array.isArray(msg)) {
+      msg = msg.map(m => m.msg || m.message || JSON.stringify(m)).join(', ');
+    } else if (typeof msg === 'object') {
+      msg = JSON.stringify(msg);
+    }
+    throw new Error(msg);
   }
   return res.json();
 }
@@ -93,119 +105,131 @@ export async function getMe() {
   return request('/api/v1/auth/me');
 }
 
-// ── Subjects (teacher) ───────────────────────────────────────────────────
+// ── Subjects (teacher) — routed to FastAPI /api/v1/subjects ───────────────
 export async function getSubjects() {
-  return request('/api/subjects');
+  return request('/api/v1/subjects');
 }
 
 export async function createSubject({ name, color }) {
-  return request('/api/subjects', {
+  return request('/api/v1/subjects', {
     method: 'POST',
     body: JSON.stringify({ name, color }),
   });
 }
 
 export async function deleteSubject(id) {
-  return request(`/api/subjects/${id}`, { method: 'DELETE' });
+  return request(`/api/v1/subjects/${id}`, { method: 'DELETE' });
 }
 
 export async function updateSubject(id, { name, color }) {
-  return request(`/api/subjects/${id}`, {
+  return request(`/api/v1/subjects/${id}`, {
     method: 'PATCH',
     body: JSON.stringify({ name, color }),
   });
 }
 
-// ── Papers ────────────────────────────────────────────────────────────────
+// ── Papers — routed to FastAPI /api/v1/papers ──────────────────────────────
 export async function getPapers(subjectId) {
-  return request(`/api/papers?subjectId=${subjectId}`);
+  return request(`/api/v1/papers?subjectId=${subjectId}`);
 }
 
-export async function createPaper({ subjectId, title, deadline }) {
-  return request('/api/papers', {
+export async function createPaper({ subjectId, title, deadline, qpPath, solutionPath }) {
+  const payload = { subjectId, title, deadline: deadline || null };
+  if (qpPath !== undefined) payload.qpPath = qpPath;
+  if (solutionPath !== undefined) payload.solutionPath = solutionPath;
+  return request('/api/v1/papers', {
     method: 'POST',
-    body: JSON.stringify({ subjectId, title, deadline }),
+    body: JSON.stringify(payload),
   });
 }
 
-export async function updatePaper(id, { title, deadline }) {
-  return request(`/api/papers/${id}`, {
+export async function updatePaper(id, { title, deadline, qpPath, solutionPath }) {
+  const payload = {};
+  if (title !== undefined) payload.title = title;
+  if (deadline !== undefined) payload.deadline = deadline;
+  if (qpPath !== undefined) payload.qpPath = qpPath;
+  if (solutionPath !== undefined) payload.solutionPath = solutionPath;
+  return request(`/api/v1/papers/${id}`, {
     method: 'PATCH',
-    body: JSON.stringify({ title, deadline }),
+    body: JSON.stringify(payload),
   });
 }
 
 export async function deletePaper(id) {
-  return request(`/api/papers/${id}`, { method: 'DELETE' });
+  return request(`/api/v1/papers/${id}`, { method: 'DELETE' });
 }
 
 export async function lookupPaper(code) {
-  return request(`/api/papers/lookup?code=${encodeURIComponent(code)}`);
+  return request(`/api/v1/papers/lookup?code=${encodeURIComponent(code)}`);
 }
 
 export async function getDeadlines() {
-  return request('/api/papers/deadlines');
+  return request('/api/v1/papers/deadlines');
 }
 
-// ── Submissions ───────────────────────────────────────────────────────────
+// ── Submissions — routed to FastAPI /api/v1/submissions ───────────────────
 export async function getSubmissions(paperId) {
-  return request(`/api/submissions?paperId=${paperId}`);
+  return request(`/api/v1/submissions?paperId=${paperId}`);
 }
 
 export async function createSubmission({ paperId, filePath }) {
-  return request('/api/submissions', {
+  return request('/api/v1/submissions', {
     method: 'POST',
     body: JSON.stringify({ paperId, filePath }),
   });
 }
 
 export async function getSubmission(id) {
-  return request(`/api/submissions/${id}`);
+  return request(`/api/v1/submissions/${id}`);
 }
 
 export async function updateMarks(submissionId, qBreakdown) {
-  return request(`/api/submissions/${submissionId}/marks`, {
+  return request(`/api/v1/submissions/${submissionId}/marks`, {
     method: 'PATCH',
     body: JSON.stringify({ qBreakdown }),
   });
 }
 
-// ── Results (student) ────────────────────────────────────────────────────
+// ── Results (student) — routed to FastAPI /api/v1/results ─────────────────
 export async function getResults() {
-  return request('/api/results');
+  return request('/api/v1/results');
 }
 
 export async function getResultStats() {
-  return request('/api/results/stats');
+  return request('/api/v1/results/stats');
 }
 
-// ── Analytics (teacher) ──────────────────────────────────────────────────
+// ── Analytics (teacher) — routed to FastAPI /api/v1/analytics ─────────────
 export async function getAnalytics(paperId) {
-  return request(`/api/analytics?paperId=${paperId}`);
+  return request(`/api/v1/analytics?paperId=${paperId}`);
 }
 
-// ── Re-evaluations ──────────────────────────────────────────────────────
+// ── Re-evaluations — routed to FastAPI /api/v1/reevaluations ──────────────
 export async function getReevaluations() {
-  return request('/api/reevaluations');
+  return request('/api/v1/reevaluations');
 }
 
 export async function createReevaluation({ submissionId, question, reason }) {
-  return request('/api/reevaluations', {
+  return request('/api/v1/reevaluations', {
     method: 'POST',
     body: JSON.stringify({ submissionId, question, reason }),
   });
 }
 
 export async function resolveReevaluation(id, { status, teacherNote }) {
-  return request(`/api/reevaluations/${id}`, {
+  return request(`/api/v1/reevaluations/${id}`, {
     method: 'PATCH',
     body: JSON.stringify({ status, teacherNote }),
   });
 }
 
-// ── Export ───────────────────────────────────────────────────────────────
+// ── Export — routed to FastAPI /api/v1/export/csv ──────────────────────────
 export async function exportCSV(paperId) {
-  const res = await fetch(`/api/export/csv?paperId=${paperId}`);
+  const token = typeof window !== 'undefined' ? sessionStorage.getItem('mm_token') : null;
+  const authHeader = token ? { Authorization: `Bearer ${token}` } : {};
+  const res = await fetch(`/api/v1/export/csv?paperId=${paperId}`, {
+    headers: { ...authHeader },
+  });
   if (!res.ok) throw new Error('Export failed');
   const blob = await res.blob();
   const url  = URL.createObjectURL(blob);
@@ -216,20 +240,20 @@ export async function exportCSV(paperId) {
   URL.revokeObjectURL(url);
 }
 
-// ── Enrollments ─────────────────────────────────────────────────────────
+// ── Enrollments — routed to FastAPI /api/v1/enrollments ───────────────────
 export async function getEnrollments() {
-  return request('/api/enrollments');
+  return request('/api/v1/enrollments');
 }
 
 export async function joinSubject(joinCode) {
-  return request('/api/enrollments', {
+  return request('/api/v1/enrollments', {
     method: 'POST',
     body: JSON.stringify({ joinCode }),
   });
 }
 
 export async function resolveEnrollment(id, status) {
-  return request(`/api/enrollments/${id}`, {
+  return request(`/api/v1/enrollments/${id}`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
   });
