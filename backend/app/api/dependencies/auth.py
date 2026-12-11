@@ -6,9 +6,10 @@ as Depends() parameters rather than parsing tokens themselves.
 """
 from __future__ import annotations
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.core.config import get_settings
 from app.core.security import decode_access_token
 from app.db.client import get_database
 from app.models.user import User, UserRole
@@ -23,22 +24,33 @@ def get_user_repo() -> UserRepository:
 
 
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     repo: UserRepository = Depends(get_user_repo),
 ) -> User:
     """
-    Dependency: decode the Bearer token and return the authenticated User.
+    Dependency: decode the Bearer header or HttpOnly auth cookie and return the authenticated User.
 
     Raises HTTP 401 if the token is missing, malformed, or expired.
     """
-    if credentials is None:
+    settings = get_settings()
+    token: str | None = None
+    if credentials is not None:
+        token = credentials.credentials
+    elif "authorization" in request.headers:
+        # Never fall back to cookie auth when an Authorization header was supplied
+        token = None
+    else:
+        token = request.cookies.get(settings.AUTH_COOKIE_NAME)
+
+    if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Not authenticated.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    payload = decode_access_token(credentials.credentials)
+    payload = decode_access_token(token)
     if payload is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

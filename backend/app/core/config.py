@@ -40,8 +40,14 @@ class Settings(BaseSettings):
         "http://127.0.0.1:3000",
     ]
 
-    # ── Security ─────────────────────────────────────────────────────────────
+    # ── Security & Session Cookies ───────────────────────────────────────────
     PASSWORD_MIN_LENGTH: int = 8
+    AUTH_COOKIE_NAME: str = "mm_access_token"
+    CSRF_COOKIE_NAME: str = "mm_csrf_token"
+    CSRF_HEADER_NAME: str = "X-CSRF-Token"
+    COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
+    COOKIE_SECURE: bool | None = None
+    COOKIE_DOMAIN: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -67,6 +73,13 @@ class Settings(BaseSettings):
     @property
     def is_test(self) -> bool:
         return self.ENVIRONMENT == "test"
+
+    @property
+    def cookie_secure(self) -> bool:
+        """Secure cookies in production; allow explicit override via COOKIE_SECURE."""
+        if self.COOKIE_SECURE is not None:
+            return self.COOKIE_SECURE
+        return self.ENVIRONMENT == "production"
 
     @property
     def active_database_name(self) -> str:

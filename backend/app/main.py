@@ -3,6 +3,7 @@ FastAPI application factory and global error handling.
 """
 from __future__ import annotations
 
+import hmac
 import logging
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
@@ -54,17 +55,17 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 def create_app() -> FastAPI:
     settings = get_settings()
 
+    is_prod = settings.ENVIRONMENT == "production"
     app = FastAPI(
         title=settings.APP_NAME,
         version=settings.APP_VERSION,
         description=(
             "MathMax API — AI-powered mathematics examination management platform.\n\n"
-            "Authenticate via the **Authorize** button using a Bearer token obtained "
-            "from `POST /api/v1/auth/login`."
+            "Authenticate via `POST /api/v1/auth/login` (HttpOnly cookie or Bearer token)."
         ),
-        docs_url="/docs",
-        redoc_url="/redoc",
-        openapi_url="/openapi.json",
+        docs_url=None if is_prod else "/docs",
+        redoc_url=None if is_prod else "/redoc",
+        openapi_url=None if is_prod else "/openapi.json",
         lifespan=lifespan,
     )
 
@@ -73,9 +74,33 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.ALLOWED_ORIGINS,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", settings.CSRF_HEADER_NAME, "X-Auth-Mode"],
     )
+
+    # ── CSRF Protection for cookie-authenticated mutations ────────────────────
+    csrf_exempt_paths = {
+        f"{settings.API_V1_PREFIX}/auth/login",
+        f"{settings.API_V1_PREFIX}/auth/register",
+    }
+
+    @app.middleware("http")
+    async def csrf_protect_middleware(request: Request, call_next):
+        if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+            path = request.url.path
+            auth_hdr = request.headers.get("authorization", "")
+            has_nonempty_bearer = auth_hdr.lower().startswith("bearer ") and bool(auth_hdr[7:].strip())
+            has_auth_cookie = settings.AUTH_COOKIE_NAME in request.cookies
+            if path.startswith(settings.API_V1_PREFIX) and path not in csrf_exempt_paths:
+                if has_auth_cookie and not has_nonempty_bearer:
+                    csrf_cookie = request.cookies.get(settings.CSRF_COOKIE_NAME, "")
+                    csrf_header = request.headers.get(settings.CSRF_HEADER_NAME, "")
+                    if not csrf_cookie or not csrf_header or not hmac.compare_digest(csrf_cookie, csrf_header):
+                        return JSONResponse(
+                            status_code=status.HTTP_403_FORBIDDEN,
+                            content={"detail": "CSRF validation failed."},
+                        )
+        return await call_next(request)
 
     # ── Global exception handlers ─────────────────────────────────────────────
 

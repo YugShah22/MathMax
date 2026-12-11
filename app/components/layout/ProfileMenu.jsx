@@ -13,17 +13,15 @@ export default function ProfileMenu() {
   const menuRef = useRef(null);
 
   useEffect(() => {
-    // Try API first, fall back to sessionStorage
     getMe()
       .then(d => {
         setRole(d.user.role || 'user');
         setUsername(d.user.name || 'User');
       })
       .catch(() => {
-        setRole(sessionStorage.getItem('mm_role') || 'user');
-        setUsername(sessionStorage.getItem('mm_name') || 'User');
+        router.push('/auth');
       });
-  }, []);
+  }, [router]);
 
   // Close on outside click
   useEffect(() => {
@@ -38,12 +36,6 @@ export default function ProfileMenu() {
 
   const handleSignOut = async () => {
     try { await logout(); } catch {}
-    sessionStorage.removeItem('mm_role');
-    sessionStorage.removeItem('mm_name');
-    sessionStorage.removeItem('mm_id');
-    sessionStorage.removeItem('mm_token');
-    // Clear the middleware auth-hint cookie so the Edge guard redirects visitors.
-    document.cookie = 'mm_auth_hint=; path=/; SameSite=Lax; max-age=0';
     router.push('/auth');
   };
 

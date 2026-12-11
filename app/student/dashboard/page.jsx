@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useNavHistory, pushHistory } from '@/app/hooks/useNavHistory';
+import { getMe } from '@/app/lib/api';
 
 import DashboardSidebar   from '@/app/components/layout/DashboardSidebar';
 import DashboardTopBar    from '@/app/components/layout/DashboardTopBar';
@@ -68,8 +69,14 @@ export default function StudentDashboard() {
   const [filterSubject, setFilterSubject] = useState(null); // { subjectId, name, color }
 
   useEffect(() => {
-    setUsername(sessionStorage.getItem('mm_name') || 'Student');
-  }, []);
+    getMe()
+      .then(d => {
+        setUsername(d.user.name || 'Student');
+      })
+      .catch(() => {
+        router.push('/auth');
+      });
+  }, [router]);
 
   useNavHistory({ view: 'home' }, (state) => {
     setView(state.view || 'home');

@@ -48,11 +48,6 @@ export default function AuthPage() {
           role: demoRole,
         });
       }
-      sessionStorage.setItem('mm_role', data.user.role);
-      sessionStorage.setItem('mm_name', data.user.name);
-      sessionStorage.setItem('mm_id', data.user.id);
-      if (data.token) sessionStorage.setItem('mm_token', data.token);
-      document.cookie = 'mm_auth_hint=1; path=/; SameSite=Lax; max-age=604800';
       router.push(isTeacher ? '/teacher/dashboard' : '/student/dashboard');
     } catch (err) {
       setError(err.message || 'Demo login failed');
@@ -77,16 +72,6 @@ export default function AuthPage() {
       } else {
         data = await login({ email, password, role });
       }
-      // Store for ProfileMenu to read
-      sessionStorage.setItem('mm_role', data.user.role);
-      sessionStorage.setItem('mm_name', data.user.name);
-      sessionStorage.setItem('mm_id', data.user.id);
-      // Store token in sessionStorage (tab-isolated) so each tab has its own session
-      if (data.token) sessionStorage.setItem('mm_token', data.token);
-      // Set a lightweight browser cookie so Next.js middleware can guard protected
-      // routes before the page bundle loads (avoids dashboard flash for visitors).
-      // This cookie carries NO secret — the actual JWT stays in sessionStorage.
-      document.cookie = 'mm_auth_hint=1; path=/; SameSite=Lax; max-age=604800';
       router.push(data.user.role === 'teacher' ? '/teacher/dashboard' : '/student/dashboard');
     } catch (err) {
       setError(err.message || 'Something went wrong');
