@@ -29,33 +29,6 @@ export default function AuthPage() {
     setError('');
   };
 
-  const handleDemoLogin = async (demoRole) => {
-    setLoading(true);
-    setError('');
-    const isTeacher = demoRole === 'teacher';
-    const demoEmail = isTeacher ? 'demo.teacher@mathmax.io' : 'demo.student@mathmax.io';
-    const demoName = isTeacher ? 'Demo Teacher' : 'Demo Student';
-    const demoPassword = 'DemoPassword123!';
-    try {
-      let data;
-      try {
-        data = await login({ email: demoEmail, password: demoPassword, role: demoRole });
-      } catch {
-        data = await register({
-          name: demoName,
-          email: demoEmail,
-          password: demoPassword,
-          role: demoRole,
-        });
-      }
-      router.push(isTeacher ? '/teacher/dashboard' : '/student/dashboard');
-    } catch (err) {
-      setError(err.message || 'Demo login failed');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email || !password) { setError('Email and password are required.'); return; }
@@ -162,27 +135,6 @@ export default function AuthPage() {
               </button>
             </div>
 
-            <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <button
-                type="button"
-                className={styles.submitBtn}
-                onClick={() => handleDemoLogin('teacher')}
-                disabled={loading}
-                style={{ width: '100%' }}
-              >
-                {loading ? <span className={styles.spinner} /> : 'Demo Teacher Login (1-Click)'}
-              </button>
-              <button
-                type="button"
-                className={styles.submitBtn}
-                onClick={() => handleDemoLogin('student')}
-                disabled={loading}
-                style={{ width: '100%' }}
-              >
-                {loading ? <span className={styles.spinner} /> : 'Demo Student Login (1-Click)'}
-              </button>
-              {error && <p className={styles.error} style={{ marginTop: 4 }}>{error}</p>}
-            </div>
           </div>
         )}
 

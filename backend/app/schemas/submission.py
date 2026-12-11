@@ -28,6 +28,9 @@ class SubmissionListItem(BaseModel):
     score: float | None = None
     status: str
     feedback: str | None = None
+    evaluationSource: str | None = None
+    confidenceScore: float | None = None
+    reviewFlags: list[str] = []
     submittedAt: datetime | str | None = None
     gradedAt: datetime | str | None = None
     filePath: str
@@ -40,9 +43,10 @@ class SubmissionListResponse(BaseModel):
 
 class SubmissionCreateItem(BaseModel):
     id: str
-    score: float
+    score: float | None
     status: str
-    feedback: str
+    feedback: str | None
+    evaluationSource: str | None = None
     qBreakdown: list[QuestionBreakdownItemSchema] = []
 
 
@@ -58,6 +62,9 @@ class SubmissionDetailItem(BaseModel):
     paperCode: str
     score: float | None = None
     feedback: str | None = None
+    evaluationSource: str | None = None
+    confidenceScore: float | None = None
+    reviewFlags: list[str] = []
     qBreakdown: list[QuestionBreakdownItemSchema] = []
     status: str
     filePath: str
@@ -72,6 +79,8 @@ class SubmissionDetailResponse(BaseModel):
 class SubmissionMarksItem(BaseModel):
     id: str
     score: float
+    status: str = "graded"
+    evaluationSource: str | None = None
     qBreakdown: list[QuestionBreakdownItemSchema] = []
 
 

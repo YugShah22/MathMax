@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { PrimaryButton, GhostButton, SmOutlineButton, SmPurpleButton } from '@/app/components/ui/Button';
 import EmptyState from '@/app/components/ui/EmptyState';
 import AnswerKeyModal from './AnswerKeyModal';
@@ -52,7 +52,7 @@ export default function QuestionManager({
   const [qDiff, setQDiff] = useState('medium');
   const [savingQ, setSavingQ] = useState(false);
 
-  const loadQuestions = async () => {
+  const loadQuestions = useCallback(async () => {
     setLoading(true);
     try {
       const data = await getQuestions(exam.id);
@@ -63,11 +63,11 @@ export default function QuestionManager({
     } finally {
       setLoading(false);
     }
-  };
+  }, [exam.id, showToast]);
 
   useEffect(() => {
     loadQuestions();
-  }, [exam.id]);
+  }, [loadQuestions]);
 
   const openAddModal = () => {
     setEditingQuestion(null);

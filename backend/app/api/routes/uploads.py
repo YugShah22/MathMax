@@ -24,6 +24,7 @@ from app.repositories.paper_repository import PaperRepository
 from app.repositories.submission_repository import SubmissionRepository
 from app.schemas.upload import FileUploadResponse
 from app.utils.storage import (
+    MAX_FILE_SIZE_BYTES,
     resolve_academic_file_path,
     save_academic_file,
     validate_upload,
@@ -38,13 +39,13 @@ router = APIRouter(prefix="/upload", tags=["Uploads"])
 async def upload_file(
     file: UploadFile = File(...),
     type: str = Form(default="general"),
-    _current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> FileUploadResponse:
     """Upload an academic file (QP, answer sheet, or solution) using Phase 3 validation."""
     if not file or not file.filename:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No file uploaded")
 
-    content = await file.read()
+    content = await file.read(MAX_FILE_SIZE_BYTES + 1)
     try:
         validate_upload(
             filename=file.filename,
@@ -55,7 +56,7 @@ async def upload_file(
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
-    relative_path = save_academic_file(content, file.filename, upload_type=type)
+    relative_path = save_academic_file(content, file.filename, upload_type=type, owner_id=current_user.id)
     return FileUploadResponse(filePath=relative_path)
 
 

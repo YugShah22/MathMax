@@ -1,5 +1,6 @@
 'use client';
-import { useState, useEffect } from 'react';
+import Image from 'next/image';
+import { useState, useEffect, useCallback } from 'react';
 import {
   getExaminationAnswerSheets,
   getDocumentPages,
@@ -43,7 +44,7 @@ export default function AnswerSheetsViewer({ exam, onBack, showToast }) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
 
-  const loadDocuments = async () => {
+  const loadDocuments = useCallback(async () => {
     setLoading(true);
     try {
       const res = await getExaminationAnswerSheets(exam.id);
@@ -54,11 +55,11 @@ export default function AnswerSheetsViewer({ exam, onBack, showToast }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [exam.id, showToast]);
 
   useEffect(() => {
     if (exam?.id) loadDocuments();
-  }, [exam?.id]);
+  }, [loadDocuments, exam?.id]);
 
   const toggleViewPages = async (doc) => {
     if (selectedDoc?.id === doc.id) {
@@ -296,7 +297,7 @@ export default function AnswerSheetsViewer({ exam, onBack, showToast }) {
                                 transition: 'transform 0.15s, border-color 0.15s',
                               }}
                             >
-                              <img
+                              <Image unoptimized width={110} height={145}
                                 src={getDocumentPageFileUrl(doc.id, page.id)}
                                 alt={`Page ${page.page_number}`}
                                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
@@ -361,10 +362,10 @@ export default function AnswerSheetsViewer({ exam, onBack, showToast }) {
               <GhostButton onClick={() => setPreviewPage(null)}>Close</GhostButton>
             </div>
             <div style={{ overflow: 'auto', padding: 16, display: 'flex', justifyContent: 'center' }}>
-              <img
+              <Image unoptimized width={previewPage.width || 800} height={previewPage.height || 1100}
                 src={getDocumentPageFileUrl(selectedDoc.id, previewPage.id)}
                 alt={`Page ${previewPage.page_number}`}
-                style={{ maxWidth: '100%', maxHeight: '72vh', objectFit: 'contain', borderRadius: 4 }}
+                style={{ width: 'auto', height: 'auto', maxWidth: '100%', maxHeight: '72vh', objectFit: 'contain', borderRadius: 4 }}
               />
             </div>
           </div>

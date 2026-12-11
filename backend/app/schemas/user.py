@@ -29,6 +29,13 @@ class RegisterRequest(_Base):
     password: Annotated[str, Field(min_length=8, description="Password (min 8 characters)")]
     role: UserRole = UserRole.STUDENT
 
+    @field_validator("role")
+    @classmethod
+    def public_role(cls, value: UserRole) -> UserRole:
+        if value == UserRole.ADMIN:
+            raise ValueError("Choose a teacher or student account")
+        return value
+
     @field_validator("password")
     @classmethod
     def password_complexity(cls, v: str) -> str:

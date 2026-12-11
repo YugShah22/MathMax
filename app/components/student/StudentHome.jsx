@@ -113,17 +113,22 @@ export default function StudentHome({ username = 'Student' }) {
   const [papers,   setPapers]   = useState([]);
   const [loading,  setLoading]  = useState(true);
 
+  const [error, setError] = useState('');
+
   // time + fetch
   useEffect(() => {
     setTime(greeting());
     setDate(formatNow());
 
+    let active = true;
+    let tick;
     async function load() {
       try {
         const [resData, paperData] = await Promise.all([
-          getResults().catch(() => ({ results: [] })),
-          getDeadlines().catch(() => ({ papers: [] })),
+          getResults(),
+          getDeadlines(),
         ]);
+        if (!active) return;
         setResults(resData.results || []);
         const allPapers = paperData.papers || [];
         setPapers(allPapers);
@@ -135,16 +140,16 @@ export default function StudentHome({ username = 'Student' }) {
         if (open[0]) {
           setNext(open[0]);
           setCd(countdown(open[0].deadline));
-          const tick = setInterval(() => setCd(countdown(open[0].deadline)), 60000);
-          return () => clearInterval(tick);
+          tick = setInterval(() => setCd(countdown(open[0].deadline)), 60000);
         }
       } catch (e) {
-        console.error('StudentHome load error:', e);
+        if (active) setError(e.message || 'Could not load the dashboard.');
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     load();
+    return () => { active = false; clearInterval(tick); };
   }, []);
 
   /* ── derived stats ──────────────────────────────── */
@@ -198,6 +203,8 @@ export default function StudentHome({ username = 'Student' }) {
   ].sort((a, b) => b.ts - a.ts).slice(0, 6);
 
   const noData = !loading && graded.length === 0;
+
+  if (error) return <p role="alert">{error}</p>;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>

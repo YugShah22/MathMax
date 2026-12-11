@@ -65,8 +65,9 @@ def get_submission_service(
     sub_repo: SubmissionRepository = Depends(get_submission_repo),
     paper_repo: PaperRepository = Depends(get_paper_repo),
     user_repo: UserRepository = Depends(get_user_repo),
+    enr_repo: EnrollmentRepository = Depends(get_enrollment_repo),
 ) -> SubmissionService:
-    return SubmissionService(sub_repo, paper_repo, user_repo)
+    return SubmissionService(sub_repo, paper_repo, user_repo, enr_repo)
 
 
 def get_enrollment_service(

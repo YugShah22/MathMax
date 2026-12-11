@@ -100,7 +100,7 @@ def _is_browser_cookie_request(request: Request) -> bool:
     status_code=status.HTTP_201_CREATED,
     summary="Register a new user account",
     description=(
-        "Creates a new teacher, student, or admin account, sets HttpOnly "
+        "Creates a new teacher or student account, sets HttpOnly "
         "authentication cookies, and returns the user payload."
     ),
 )

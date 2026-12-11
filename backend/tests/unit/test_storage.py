@@ -101,3 +101,11 @@ def test_delete_nonexistent_file():
             result = delete_file("nonexistent/file.pdf")
             assert result is False
 
+
+
+@pytest.mark.parametrize("mime", ["image/gif", "image/jpeg"])
+def test_pdf_requires_matching_media_type(mime):
+    from app.utils.storage import validate_upload
+
+    with pytest.raises(ValueError, match="Unsupported content type"):
+        validate_upload("paper.pdf", mime, 8, data=b"%PDF-1.4")

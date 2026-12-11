@@ -429,3 +429,11 @@ class TestRegistrationEdgeCases:
         payload = decode_access_token(body["access_token"])
         assert payload["role"] == "teacher"
         assert "sub" in payload
+
+
+def test_registration_limits_public_account_roles(client):
+    response = client.post("/api/v1/auth/register", json={
+        "name": "Registration check", "email": "role-check@mathmax.io",
+        "password": "Password123", "role": "admin",
+    })
+    assert response.status_code == 422

@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import StatCard from '@/app/components/ui/StatCard';
 import EmptyState from '@/app/components/ui/EmptyState';
 import { PrimaryButton, SmOutlineButton, SmPurpleButton } from '@/app/components/ui/Button';
@@ -31,18 +31,18 @@ export default function ExaminationDashboard({
   const [exams, setExams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [submittedSearch, setSubmittedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     try {
       const [sData, eData] = await Promise.all([
-        getExaminationStats().catch(() => ({ total: 0, draft: 0, published: 0, archived: 0 })),
-        getExaminations({ status: statusFilter || undefined, search: search || undefined, page, pageSize: 9 })
-          .catch(() => ({ examinations: [], total: 0, pages: 1 })),
+        getExaminationStats(),
+        getExaminations({ status: statusFilter || undefined, search: submittedSearch || undefined, page, pageSize: 9 }),
       ]);
       setStats(sData);
       setExams(eData.examinations || []);
@@ -54,16 +54,16 @@ export default function ExaminationDashboard({
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, statusFilter, submittedSearch, showToast]);
 
   useEffect(() => {
     loadData();
-  }, [statusFilter, page]);
+  }, [loadData]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     setPage(1);
-    loadData();
+    setSubmittedSearch(search.trim());
   };
 
   const handleDuplicate = async (exam) => {

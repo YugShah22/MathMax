@@ -44,7 +44,7 @@ class AnalyticsService:
 
         subs = [
             s for s in self._submission_repo.find_by_paper(paper_id)
-            if s.status.value == "graded"
+            if s.status.value == "graded" and s.score is not None
         ]
 
         if not subs:
@@ -62,7 +62,7 @@ class AnalyticsService:
         students = self._user_repo.find_by_ids(student_ids)
         student_map = {s.id: s for s in students}
 
-        scores = [s.score if s.score is not None else 0.0 for s in subs]
+        scores = [s.score for s in subs]
         avg = round(sum(scores) / len(scores))
         pass_rate = round((len([s for s in scores if s >= 40]) / len(scores)) * 100)
         highest = max(scores)
@@ -74,7 +74,7 @@ class AnalyticsService:
             ranked.append({
                 "name": st.name if st else "Unknown",
                 "email": st.email if st else "",
-                "score": s.score if s.score is not None else 0.0,
+                "score": s.score,
             })
         ranked.sort(key=lambda x: x["score"], reverse=True)
         student_items = [
@@ -93,7 +93,8 @@ class AnalyticsService:
         )
 
     def get_student_results(self, student_id: str) -> list[StudentResultItem]:
-        subs = self._submission_repo.find_by_student(student_id, status="graded")
+        subs = [s for s in self._submission_repo.find_by_student(student_id, status="graded")
+                if s.score is not None]
         if not subs:
             return []
 
@@ -122,7 +123,8 @@ class AnalyticsService:
                     code=p.code if p else "",
                     subject=sub.name if sub else "Unknown",
                     subjectColor=sub.color if sub else "#7c3aed",
-                    score=s.score if s.score is not None else 0.0,
+                    score=s.score,
+                    evaluationSource=s.evaluation_source,
                     feedback=s.feedback,
                     qBreakdown=s.q_breakdown,
                     date=date_str,
@@ -132,7 +134,8 @@ class AnalyticsService:
         return results
 
     def get_student_result_stats(self, student_id: str) -> StudentStatsResponse:
-        subs = self._submission_repo.find_by_student(student_id, status="graded")
+        subs = [s for s in self._submission_repo.find_by_student(student_id, status="graded")
+                if s.score is not None]
         if not subs:
             return StudentStatsResponse(
                 totalSubmissions=0,
@@ -149,7 +152,7 @@ class AnalyticsService:
             key=lambda s: s.graded_at or datetime.min.replace(tzinfo=s.created_at.tzinfo)
         )
 
-        scores = [s.score if s.score is not None else 0.0 for s in subs_asc]
+        scores = [s.score for s in subs_asc]
         total_subs = len(scores)
         avg_score = round(sum(scores) / len(scores))
         best_score = max(scores)
@@ -161,7 +164,7 @@ class AnalyticsService:
             lbl = ""
             if s.graded_at:
                 lbl = s.graded_at.strftime("%d %b")
-            score_trend.append(ScoreTrendItem(label=lbl, score=s.score if s.score is not None else 0.0))
+            score_trend.append(ScoreTrendItem(label=lbl, score=s.score))
 
         # By subject
         paper_ids = list({s.paper_id for s in subs})
@@ -177,7 +180,7 @@ class AnalyticsService:
             p = paper_map.get(s.paper_id)
             if not p or not p.subject_id:
                 continue
-            subject_scores.setdefault(p.subject_id, []).append(s.score if s.score is not None else 0.0)
+            subject_scores.setdefault(p.subject_id, []).append(s.score)
 
         by_subject: list[SubjectScoreItem] = []
         for sid, arr in subject_scores.items():
@@ -209,7 +212,7 @@ class AnalyticsService:
 
         subs = [
             s for s in self._submission_repo.find_by_paper(paper_id)
-            if s.status.value == "graded"
+            if s.status.value == "graded" and s.score is not None
         ]
         subs.sort(key=lambda s: s.created_at)
 
@@ -228,7 +231,7 @@ class AnalyticsService:
                 if st:
                     student_map[s.student_id] = st
 
-            sc = s.score if s.score is not None else 0.0
+            sc = s.score
             grade = "A" if sc >= 85 else "B" if sc >= 65 else "C" if sc >= 40 else "F"
             sub_at = (
                 s.created_at.isoformat()

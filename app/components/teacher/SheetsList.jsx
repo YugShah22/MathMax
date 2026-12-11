@@ -10,8 +10,34 @@ import styles from '@/app/components/shared/dashboard.module.css';
 const DL_ICON = <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>;
 const SHEET_ICON = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>;
 
+function formatSubmissionStatus(s) {
+  switch (s.status) {
+    case 'submitted':
+    case 'awaiting_processing':
+      return 'Awaiting AI evaluation';
+    case 'grading':
+    case 'processing':
+      return 'AI evaluation in progress';
+    case 'ocr_review_required':
+      return 'OCR review required';
+    case 'review_required':
+      return 'Teacher review required';
+    case 'failed':
+      return 'Processing failed';
+    case 'evaluated':
+      return 'Evaluated';
+    case 'graded':
+      if (s.evaluationSource === 'teacher_override') return 'Teacher override';
+      if (s.evaluationSource === 'ai') return 'AI evaluated';
+      return 'Evaluated';
+    default:
+      return s.status;
+  }
+}
+
 export default function SheetsList({ paper, subject, onViewSheet }) {
   const [submissions, setSubmissions] = useState([]);
+  const [error, setError] = useState('');
   const [loading, setLoading]         = useState(true);
 
   useEffect(() => {
@@ -20,7 +46,7 @@ export default function SheetsList({ paper, subject, onViewSheet }) {
         const data = await getSubmissions(paper.id || paper._id);
         setSubmissions(data.submissions || []);
       } catch (err) {
-        console.error('Failed to load submissions:', err);
+        setError(err.message || 'Failed to load submissions.');
       } finally {
         setLoading(false);
       }
@@ -39,11 +65,13 @@ export default function SheetsList({ paper, subject, onViewSheet }) {
     return <div className={styles.fadeIn} style={{ color: 'rgba(245,245,255,0.3)', padding: 40, textAlign: 'center' }}>Loading submissions…</div>;
   }
 
+  if (error) return <p role="alert">{error}</p>;
+
   return (
     <div className={styles.fadeIn}>
       <div className={styles.pageHeader}>
         <div>
-          <h1 className={styles.pageTitle}>Corrected Sheets</h1>
+          <h1 className={styles.pageTitle}>Submissions</h1>
           <p className={styles.pageSubtitle}>{paper.title} · {subject?.name} · {submissions.length} submissions</p>
         </div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
@@ -62,7 +90,7 @@ export default function SheetsList({ paper, subject, onViewSheet }) {
               <div className={styles.sheetRowLeft}>
                 <div className={styles.sheetName}>{s.studentName || s.student || 'Student'}</div>
                 <div className={styles.sheetMeta}>
-                  {s.status === 'graded' ? 'AI graded' : s.status} · {new Date(s.submittedAt).toLocaleDateString('en-IN')}
+                  {formatSubmissionStatus(s)} · {new Date(s.submittedAt).toLocaleDateString('en-IN')}
                 </div>
               </div>
               {s.score != null && (

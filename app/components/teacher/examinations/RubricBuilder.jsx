@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { PrimaryButton, GhostButton, SmOutlineButton, SmPurpleButton } from '@/app/components/ui/Button';
 import { Badge } from '@/app/components/ui/Badge';
 import PartialMarkingConfigModal from './PartialMarkingConfigModal';
@@ -57,27 +57,7 @@ export default function RubricBuilder({
   const [pmModalOpen, setPmModalOpen] = useState(false);
   const [pmStepIndex, setPmStepIndex] = useState(null); // null = rubric level, number = step level
 
-  const loadRubrics = async () => {
-    setLoading(true);
-    try {
-      const data = await getRubricsForQuestion(question.id);
-      const list = data?.rubrics || [];
-      setRubrics(list);
-      if (list.length > 0) {
-        selectRubric(list[0]);
-      } else {
-        // Initialize with default step
-        initNewRubric();
-      }
-    } catch (err) {
-      console.error('Failed to load rubrics:', err);
-      initNewRubric();
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const initNewRubric = () => {
+  const initNewRubric = useCallback(() => {
     setActiveRubric(null);
     setTitle(`Marking Rubric — Q${question.question_number}`);
     setDescription(`Step-wise mathematical evaluation criteria for Question ${question.question_number}`);
@@ -87,8 +67,8 @@ export default function RubricBuilder({
       {
         step_id: 'temp-1',
         step_number: 1,
-        title: 'Step 1: Algebraic Manipulation',
-        description: 'Perform initial algebraic simplification / subtraction',
+        title: '',
+        description: '',
         maximum_marks: Math.min(2, question.maximum_marks),
         evaluation_criteria: 'mathematical_equivalence',
         expected_expression: '',
@@ -107,9 +87,9 @@ export default function RubricBuilder({
         },
       },
     ]);
-  };
+  }, [question.question_number, question.maximum_marks]);
 
-  const selectRubric = (r) => {
+  const selectRubric = useCallback((r) => {
     setActiveRubric(r);
     setTitle(r.title || '');
     setDescription(r.description || '');
@@ -123,11 +103,31 @@ export default function RubricBuilder({
       error_instructions: [],
       requires_teacher_review: false,
     });
-  };
+  }, []);
+
+  const loadRubrics = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await getRubricsForQuestion(question.id);
+      const list = data?.rubrics || [];
+      setRubrics(list);
+      if (list.length > 0) {
+        selectRubric(list[0]);
+      } else {
+        // Initialize with default step
+        initNewRubric();
+      }
+    } catch (err) {
+      console.error('Failed to load rubrics:', err);
+      initNewRubric();
+    } finally {
+      setLoading(false);
+    }
+  }, [question.id, initNewRubric, selectRubric]);
 
   useEffect(() => {
     loadRubrics();
-  }, [question.id]);
+  }, [loadRubrics]);
 
   // Steps handling
   const addStep = () => {

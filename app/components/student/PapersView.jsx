@@ -83,13 +83,22 @@ function AssignmentCard({ item, onClick, submitted }) {
           fontSize: '0.9rem', fontWeight: 700,
           color: submitted ? 'rgba(245,245,255,0.6)' : '#f5f5ff',
           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          textDecoration: submitted && subStatus === 'graded' ? 'none': 'none',
         }}>
           {item.title}
         </div>
         <div style={{ fontSize: '0.74rem', color: 'rgba(245,245,255,0.35)', marginTop: 3 }}>
           {submitted
-            ? `Submitted · ${subStatus === 'graded' ? 'Graded' : 'Awaiting grading'}`
+            ? `Submitted · ${
+                subStatus === 'graded'
+                  ? 'Graded'
+                  : subStatus === 'processing' || subStatus === 'grading'
+                    ? 'Evaluating'
+                    : subStatus === 'review_required' || subStatus === 'ocr_review_required'
+                      ? 'Under review'
+                      : subStatus === 'failed'
+                        ? 'Processing failed'
+                        : 'Awaiting AI evaluation'
+              }`
             : item.deadline ? dueTime(item.deadline) : 'No deadline set'}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
@@ -105,7 +114,7 @@ function AssignmentCard({ item, onClick, submitted }) {
       </div>
 
       {/* Score badge for graded */}
-      {submitted && subStatus === 'graded' && item.score !== null && (
+      {submitted && subStatus === 'graded' && item.score != null && (
         <div style={{
           fontFamily: "'JetBrains Mono',monospace", fontSize: '1rem', fontWeight: 900,
           color: scoreColor(item.score), flexShrink: 0,
@@ -173,7 +182,7 @@ function EmptyTab({ label, noEnrollments }) {
 
 /**
  * PapersView — full-page Assignments-style view.
- * Fetches live papers from /api/papers/deadlines (only approved enrolled subjects).
+ * Fetches live papers from /api/v1/papers/deadlines (only approved enrolled subjects).
  * Props:
  *   onUpload(paper): navigate to direct upload
  *   onResult(result): navigate to result detail
@@ -344,6 +353,7 @@ export default function PapersView({ onUpload, onResult, filterSubject }) {
                           subject: p.subject,
                           subjectColor: p.subjectColor,
                           score: p.score,
+                          evaluationSource: p.evaluationSource,
                           feedback: p.feedback,
                           qBreakdown: p.qBreakdown,
                           date: p.date || '',

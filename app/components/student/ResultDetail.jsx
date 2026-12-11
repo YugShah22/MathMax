@@ -1,14 +1,12 @@
 'use client';
 import { useState } from 'react';
 import { scoreColor } from '@/app/lib/deadlineUtils';
-import { Q_BREAKDOWN } from '@/app/lib/mockData';
 import { createReevaluation } from '@/app/lib/api';
 import { GhostButton, SmPurpleButton, PrimaryButton } from '@/app/components/ui/Button';
 import { SubjectBadge } from '@/app/components/ui/Badge';
 import styles from '@/app/components/shared/dashboard.module.css';
 
 const SUBJECT_COLORS = { Algebra: '#7c3aed', Calculus: '#0ea5e9', Geometry: '#ec4899' };
-const QUESTIONS = ['Simplify the expression', 'Find the roots', 'Prove the identity', 'Evaluate the integral', 'Solve for x', 'Sketch the graph', 'Find the derivative', 'Compute the limit', 'Apply the theorem', 'State and prove'];
 
 export default function ResultDetail({ result, onBack }) {
   const [reevalQ, setReevalQ]       = useState('');
@@ -21,11 +19,8 @@ export default function ResultDetail({ result, onBack }) {
   const color    = result.subjectColor || SUBJECT_COLORS[result.subject] || '#6d28d9';
   const scoreCol = scoreColor(result.score);
   
-  const breakdown = result.qBreakdown && result.qBreakdown.length > 0
-    ? result.qBreakdown.map(q => [q.got, q.full])
-    : Q_BREAKDOWN;
+  const breakdown = (result.qBreakdown || []).map(q => [q.got, q.full]);
 
-  const total = breakdown.reduce((acc, b) => acc + b[1], 0);
 
   const submitReeval = async () => {
     if (!reevalQ || !reevalReason.trim()) return;
@@ -53,29 +48,34 @@ export default function ResultDetail({ result, onBack }) {
         <div>
           <SubjectBadge name={result.subject} color={color} />
           <h1 className={styles.pageTitle}>{result.paper}</h1>
-          <p className={styles.pageSubtitle}>Submitted on {result.date}</p>
+          <p className={styles.pageSubtitle}>
+            {result.date}
+            {result.evaluationSource && (
+              <span> · {result.evaluationSource === 'teacher_override' ? 'Teacher override' : 'AI evaluated'}</span>
+            )}
+          </p>
         </div>
         <div style={{ textAlign: 'center' }}>
           <div style={{ fontSize: '3rem', fontWeight: 900, color: scoreCol, lineHeight: 1 }}>{result.score}</div>
-          <div style={{ fontSize: '0.78rem', color: 'rgba(245,245,255,0.3)', marginTop: 2 }}>out of {total || 100}</div>
+          <div style={{ fontSize: '0.78rem', color: 'rgba(245,245,255,0.3)', marginTop: 2 }}>out of 100</div>
         </div>
       </div>
 
-      {/* AI Feedback */}
+      {/* Feedback */}
       <div className={styles.feedbackBox} style={{ marginBottom: 24 }}>
-        <div className={styles.feedbackLabel}>AI Feedback</div>
+        <div className={styles.feedbackLabel}>Feedback</div>
         <div className={styles.feedbackText}>
-          {result.feedback || "Your paper shows a solid understanding of core concepts. Question-wise, Q1–Q3 were excellent. In Q4 and Q7, while the approach was correct, minor computation errors led to partial marks. Focus on step-by-step verification before finalising answers."}
+          {result.feedback || "No feedback has been recorded."}
         </div>
       </div>
 
       {/* Question breakdown */}
       <div className={styles.sectionTitle} style={{ marginBottom: 12 }}>Question breakdown</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 28 }}>
+        {breakdown.length === 0 && <p>No question marks available.</p>}
         {breakdown.map(([got, full], i) => (
           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: '0.75rem', color: 'rgba(245,245,255,0.35)', width: 28 }}>Q{i+1}</span>
-            <span style={{ fontSize: '0.78rem', color: 'rgba(245,245,255,0.3)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{QUESTIONS[i] || 'Question'}</span>
             <div className={styles.scoreBar}>
               <div className={styles.scoreBarTrack} style={{ width: 80 }}>
                 <div className={styles.scoreBarFill} style={{ width: `${(got/full)*100}%`, background: scoreColor((got/full)*100) }}/>
@@ -94,7 +94,7 @@ export default function ResultDetail({ result, onBack }) {
         </div>
       ) : (
         !showReeval ? (
-          <SmPurpleButton onClick={() => setShowReeval(true)}>Request re-evaluation</SmPurpleButton>
+          breakdown.length > 0 && <SmPurpleButton onClick={() => setShowReeval(true)}>Request re-evaluation</SmPurpleButton>
         ) : (
           <div className={styles.formCard} style={{ marginBottom: 8 }}>
             <div className={styles.sectionTitle}>Request re-evaluation</div>

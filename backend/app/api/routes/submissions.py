@@ -47,7 +47,7 @@ def create_submission(
     current_user: User = Depends(require_student),
     service: SubmissionService = Depends(get_submission_service),
 ) -> SubmissionCreateResponse:
-    """Student: submit an answer sheet for heuristic grading."""
+    """Student: submit an answer sheet for review."""
     try:
         sub = service.submit_paper(current_user.id, payload.paperId, payload.filePath)
         return SubmissionCreateResponse(
@@ -56,11 +56,14 @@ def create_submission(
                 score=sub.score,
                 status=sub.status.value,
                 feedback=sub.feedback,
+                evaluationSource=sub.evaluation_source,
                 qBreakdown=[QuestionBreakdownItemSchema(got=q["got"], full=q["full"]) for q in sub.q_breakdown],
             )
         )
     except LookupError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except PermissionError as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
     except FileExistsError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
     except ValueError as e:
@@ -97,6 +100,8 @@ def update_marks(
             submission=SubmissionMarksItem(
                 id=sub.id,
                 score=sub.score,
+                status=sub.status.value,
+                evaluationSource=sub.evaluation_source,
                 qBreakdown=[QuestionBreakdownItemSchema(got=q["got"], full=q["full"]) for q in sub.q_breakdown],
             )
         )

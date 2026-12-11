@@ -65,11 +65,13 @@ class PaperDeadlineItem(BaseModel):
     subjectColor: str
     code: str
     deadline: str | datetime | None = None
+    qpPath: str | None = None
     submitted: bool = False
     submissionId: str | None = None
     submissionStatus: str | None = None
     score: float | None = None
     status: str | None = None
+    evaluationSource: str | None = None
     feedback: str | None = None
     qBreakdown: list[dict[str, Any]] = []
     date: str | None = None

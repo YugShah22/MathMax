@@ -29,7 +29,7 @@ from app.services.subject_service import SubjectService
 
 @pytest.fixture
 def isolated_mongo_db():
-    uri = os.environ.get("MONGODB_URI", "mongodb://localhost:27017")
+    uri = os.environ.get("MATHMAX_TEST_MONGODB_URI", "mongodb://localhost:27017")
     db_name = f"mathmax_test_remediation_{uuid.uuid4().hex[:10]}"
     client = MongoClient(uri, serverSelectionTimeoutMS=2000)
     try:

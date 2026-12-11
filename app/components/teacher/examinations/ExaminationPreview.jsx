@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { PrimaryButton, GhostButton, SmOutlineButton } from '@/app/components/ui/Button';
 import { Badge } from '@/app/components/ui/Badge';
 import {
@@ -21,16 +21,18 @@ export default function ExaminationPreview({
   const [questions, setQuestions] = useState([]);
   const [answerKeys, setAnswerKeys] = useState([]);
   const [readiness, setReadiness] = useState({ can_publish: false, reasons: [] });
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
+    setError('');
     setLoading(true);
     try {
       const [eData, qData, akData, checkData] = await Promise.all([
-        getExamination(exam.id).catch(() => exam),
-        getQuestions(exam.id).catch(() => ({ questions: [] })),
-        getAnswerKeysForExam(exam.id).catch(() => []),
+        getExamination(exam.id),
+        getQuestions(exam.id),
+        getAnswerKeysForExam(exam.id),
         checkPublishReadiness(exam.id).catch(() => ({ can_publish: false, reasons: ['Unable to verify readiness.'] })),
       ]);
       setCurrentExam(eData);
@@ -38,15 +40,15 @@ export default function ExaminationPreview({
       setAnswerKeys(Array.isArray(akData) ? akData : []);
       setReadiness(checkData);
     } catch (err) {
-      console.error('Failed to load examination preview:', err);
+      setError(err.message || 'Could not load examination.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [exam.id]);
 
   useEffect(() => {
     loadData();
-  }, [exam.id]);
+  }, [loadData]);
 
   const handlePublish = async () => {
     if (!window.confirm('Are you sure you want to publish this examination? Students will be able to see the paper and submit answer sheets.')) return;
@@ -66,6 +68,8 @@ export default function ExaminationPreview({
 
   const isPublished = currentExam.status === 'published';
   const totalAllocated = questions.reduce((sum, q) => sum + (Number(q.maximum_marks) || 0), 0);
+
+  if (error) return <div role="alert">{error} <GhostButton onClick={onBack}>Back</GhostButton></div>;
 
   return (
     <div style={{ maxWidth: 880, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 24 }}>

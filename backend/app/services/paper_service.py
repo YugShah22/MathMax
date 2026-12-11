@@ -14,7 +14,7 @@ from app.repositories.enrollment_repository import EnrollmentRepository
 from app.repositories.reevaluation_repository import ReevaluationRepository
 from app.schemas.paper import PaperWithSubmissions, PaperDeadlineItem, PaperLookupItem
 from app.utils.code_gen import generate_code
-from app.utils.storage import delete_academic_file
+from app.utils.storage import delete_academic_file, validate_academic_attachment
 
 logger = logging.getLogger(__name__)
 
@@ -151,6 +151,11 @@ class PaperService:
         elif deadline is not None:
             paper.deadline = _parse_deadline(deadline)
 
+        if qp_path != paper.qp_path:
+            validate_academic_attachment(qp_path, "qp", teacher_id)
+        if solution_path != paper.solution_path:
+            validate_academic_attachment(solution_path, "solution", teacher_id)
+
         if qp_path is not None:
             if paper.qp_path and paper.qp_path != qp_path:
                 delete_academic_file(paper.qp_path)
@@ -214,11 +219,13 @@ class PaperService:
                     subjectColor=s_obj.color if s_obj else "#7c3aed",
                     code=p.code,
                     deadline=format_deadline_iso(p.deadline),
+                    qpPath=p.qp_path,
                     submitted=sub is not None,
                     submissionId=sub.id if sub else None,
                     submissionStatus=sub_status,
                     score=sub.score if sub else None,
                     status=sub_status,
+                    evaluationSource=sub.evaluation_source if sub else None,
                     feedback=sub.feedback if sub else None,
                     qBreakdown=sub.q_breakdown if sub else [],
                     date=sub_date,

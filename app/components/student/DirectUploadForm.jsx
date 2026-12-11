@@ -1,10 +1,12 @@
 'use client';
 import { useState } from 'react';
+import Image from 'next/image';
 import FileDropZone from '@/app/components/ui/FileDropZone';
 import { PrimaryButton, GhostButton, SmOutlineButton } from '@/app/components/ui/Button';
 import { formatDeadline } from '@/app/lib/deadlineUtils';
 import {
   uploadFile,
+  getAcademicFileUrl,
   createSubmission,
   uploadAnswerSheet,
   getDocumentPages,
@@ -41,7 +43,14 @@ export default function DirectUploadForm({ paper, onCancel }) {
     setError('');
 
     try {
-      // 1. First attempt Phase 3 FastAPI ingestion if available
+      if (paper.subjectId) {
+        const { filePath } = await uploadFile(file, 'answer');
+        await createSubmission({ paperId: paper.id, filePath });
+        setSubmitted(true);
+        return;
+      }
+
+      // Preserve ingestion for callers with an examination.
       try {
         const doc = await uploadAnswerSheet(paper.id, file);
         setDocInfo(doc);
@@ -115,7 +124,7 @@ export default function DirectUploadForm({ paper, onCancel }) {
 
         <div style={{ textAlign: 'center' }}>
           <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#f5f5ff', marginBottom: 6 }}>
-            {docInfo ? (isSuccess ? 'Answer Sheet Ingested Successfully' : 'Ingestion Requires Attention') : 'Submitted for evaluation'}
+            {docInfo ? (isSuccess ? 'Answer Sheet Ingested Successfully' : 'Ingestion Requires Attention') : 'Submitted — Awaiting Automated Evaluation'}
           </div>
           <div style={{ fontSize: '0.84rem', color: 'rgba(245,245,255,0.5)' }}>{paper.title} · {paper.subject}</div>
           <div style={{ fontSize: '0.80rem', color: 'rgba(245,245,255,0.4)', marginTop: 4 }}>
@@ -170,7 +179,7 @@ export default function DirectUploadForm({ paper, onCancel }) {
                         alignItems: 'center', justifyContent: 'center', position: 'relative',
                       }}
                     >
-                      <img
+                      <Image unoptimized width={84} height={110}
                         src={getDocumentPageFileUrl(docInfo.id, p.id)}
                         alt={`Page ${p.page_number}`}
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
@@ -213,6 +222,7 @@ export default function DirectUploadForm({ paper, onCancel }) {
         </div>
       </div>
 
+      {paper.qpPath && <a href={getAcademicFileUrl(paper.qpPath)}>Download question paper</a>}
       <div className={styles.formCard} style={{ maxWidth: 560 }}>
         {/* Paper info card */}
         <div style={{

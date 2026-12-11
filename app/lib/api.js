@@ -4,6 +4,10 @@
  * and sends `X-CSRF-Token` from the `mm_csrf_token` cookie on mutations.
  */
 
+export function getAcademicFileUrl(filePath) {
+  return `/api/v1/upload/file?path=${encodeURIComponent(filePath)}`;
+}
+
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 function getCsrfToken() {
@@ -167,10 +171,6 @@ export async function deletePaper(id) {
   return request(`/api/v1/papers/${id}`, { method: 'DELETE' });
 }
 
-export async function lookupPaper(code) {
-  return request(`/api/v1/papers/lookup?code=${encodeURIComponent(code)}`);
-}
-
 export async function getDeadlines() {
   return request('/api/v1/papers/deadlines');
 }
@@ -185,10 +185,6 @@ export async function createSubmission({ paperId, filePath }) {
     method: 'POST',
     body: JSON.stringify({ paperId, filePath }),
   });
-}
-
-export async function getSubmission(id) {
-  return request(`/api/v1/submissions/${id}`);
 }
 
 export async function updateMarks(submissionId, qBreakdown) {

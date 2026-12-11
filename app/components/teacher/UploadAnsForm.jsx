@@ -32,7 +32,7 @@ export default function UploadAnsForm({ paper, subject, onCancel }) {
       <div className={styles.fadeIn}>
         <div className={styles.formCard} style={{ textAlign: 'center', padding: '40px 28px' }}>
           <div style={{ fontSize: '2rem', marginBottom: 12 }}>✓</div>
-          <h2 style={{ color: '#10b981', fontSize: '1.1rem', fontWeight: 700, marginBottom: 8 }}>Answer Sheet Uploaded</h2>
+          <h2 style={{ color: '#10b981', fontSize: '1.1rem', fontWeight: 700, marginBottom: 8 }}>Solution Uploaded</h2>
           <p style={{ fontSize: '0.82rem', color: 'rgba(245,245,255,0.4)' }}>{paper.title} · {subject?.name}</p>
           <div style={{ marginTop: 20 }}>
             <GhostButton onClick={onCancel}>← Back to papers</GhostButton>
@@ -46,7 +46,7 @@ export default function UploadAnsForm({ paper, subject, onCancel }) {
     <div className={styles.fadeIn}>
       <div className={styles.pageHeader}>
         <div>
-          <h1 className={styles.pageTitle}>Upload Answer Sheet</h1>
+          <h1 className={styles.pageTitle}>Upload Solution</h1>
           <p className={styles.pageSubtitle}>{paper.title} · {subject?.name}</p>
         </div>
         {paper.deadline && <DeadlineBadge deadline={paper.deadline} />}
@@ -54,14 +54,14 @@ export default function UploadAnsForm({ paper, subject, onCancel }) {
 
       <div className={styles.formCard}>
         <div className={styles.formSection}>
-          <label className={styles.formLabel}>Answer sheet</label>
-          <FileDropZone file={file} onFile={setFile} multiple />
+          <label className={styles.formLabel}>Solution</label>
+          <FileDropZone file={file} onFile={setFile} />
         </div>
         {error && <p style={{ color: '#ef4444', fontSize: '0.82rem', margin: '8px 0 0' }}>{error}</p>}
         <div className={styles.formActions}>
           <GhostButton onClick={onCancel}>Cancel</GhostButton>
           <PrimaryButton disabled={!file || loading} onClick={handleSubmit}>
-            {loading ? 'Uploading…' : 'Submit for evaluation'}
+            {loading ? 'Uploading…' : 'Upload solution'}
           </PrimaryButton>
         </div>
       </div>

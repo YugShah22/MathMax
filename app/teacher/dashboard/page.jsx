@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useNavHistory, pushHistory } from '@/app/hooks/useNavHistory';
 import { getSubjects, getPapers } from '@/app/lib/api';
@@ -66,7 +66,7 @@ export default function TeacherDashboard() {
         setLoading(false);
       }
     })();
-  }, []);
+  }, [router]);
 
   // ── Load papers when subject is selected ──
   const loadPapers = async (subject) => {
@@ -108,7 +108,7 @@ export default function TeacherDashboard() {
     nav('papers', s, null);
   };
 
-  const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 2200); };
+  const showToast = useCallback((msg) => { setToast(msg); setTimeout(() => setToast(''), 2200); }, []);
 
   const handlePaperCreated = (newPaper) => {
     setPapers(prev => [newPaper, ...prev]);

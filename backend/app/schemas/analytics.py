@@ -52,6 +52,7 @@ class StudentResultItem(BaseModel):
     subject: str
     subjectColor: str
     score: float
+    evaluationSource: str | None = None
     feedback: str | None = None
     qBreakdown: list[Any] = []
     date: str

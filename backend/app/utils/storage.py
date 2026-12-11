@@ -52,7 +52,7 @@ def validate_upload(filename: str, content_type: str, file_size: int, data: byte
     if ext not in ALLOWED_EXTENSIONS:
         raise ValueError(f"Unsupported file extension '{ext}'. Allowed: {sorted(ALLOWED_EXTENSIONS)}")
 
-    if content_type not in ALLOWED_MIME_TYPES and not content_type.startswith("image/"):
+    if ALLOWED_MIME_TYPES.get(content_type) != (".jpg" if ext == ".jpeg" else ext):
         raise ValueError(f"Unsupported content type '{content_type}'.")
 
     # Prevent path traversal
@@ -220,10 +220,10 @@ def get_academic_upload_root() -> Path:
     return root
 
 
-def save_academic_file(data: bytes, original_filename: str, upload_type: str = "general") -> str:
+def save_academic_file(data: bytes, original_filename: str, upload_type: str, *, owner_id: str) -> str:
     """
-    Save validated academic upload bytes under uploads/{type}/{timestamp}_{uuid}_{safeName}{ext}.
-    Returns the relative path 'uploads/{type}/{stored_name}'.
+    Save validated academic upload bytes under uploads/{type}/{owner}/{timestamp}_{uuid}_{safeName}{ext}.
+    Returns the relative path 'uploads/{type}/{owner}/{stored_name}'.
     """
     safe_type = re.sub(r"[^a-zA-Z0-9_-]", "_", upload_type or "general") or "general"
     ext = Path(original_filename).suffix.lower()
@@ -233,12 +233,12 @@ def save_academic_file(data: bytes, original_filename: str, upload_type: str = "
     stored_name = f"{timestamp}_{uuid.uuid4().hex[:8]}_{safe_base}{ext}"
 
     root = get_academic_upload_root()
-    target_dir = root / safe_type
+    target_dir = root / safe_type / owner_id
     target_dir.mkdir(parents=True, exist_ok=True)
     dest = target_dir / stored_name
     dest.write_bytes(data)
 
-    relative_path = f"uploads/{safe_type}/{stored_name}"
+    relative_path = f"uploads/{safe_type}/{owner_id}/{stored_name}"
     logger.info("Saved academic upload: %s", relative_path)
     return relative_path
 
@@ -268,3 +268,17 @@ def delete_academic_file(relative_path: str | None) -> bool:
         logger.info("Deleted academic upload: %s", relative_path)
         return True
     return False
+
+
+def validate_academic_attachment(path: str | None, upload_type: str, owner_id: str) -> None:
+    """Only attach an existing upload from the current user's matching upload directory."""
+    if path is None:
+        return
+    parts = path.split("/")
+    if (
+        len(parts) != 4
+        or parts[:3] != ["uploads", upload_type, owner_id]
+        or not re.fullmatch(r"[a-zA-Z0-9._-]+", parts[3])
+        or not resolve_academic_file_path(path)
+    ):
+        raise ValueError("Invalid or unowned academic upload")

@@ -1,5 +1,5 @@
 /**
- * Next.js Edge Middleware — Phase 3.3 Server-Side Route Protection
+ * Next.js Proxy — Phase 3.3 Server-Side Route Protection
  *
  * Delegates authentication & role verification to FastAPI `/api/v1/auth/me`
  * using the HttpOnly `mm_access_token` cookie before serving protected dashboards.
@@ -8,7 +8,7 @@
 import { NextResponse } from 'next/server';
 import { evaluateRouteProtection } from '@/app/lib/routeGuard';
 
-export async function middleware(request) {
+export async function proxy(request) {
   const decision = await evaluateRouteProtection({
     pathname: request.nextUrl.pathname,
     authCookie: request.cookies.get('mm_access_token')?.value,

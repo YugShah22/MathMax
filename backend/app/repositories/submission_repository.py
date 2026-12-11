@@ -40,6 +40,10 @@ def _doc_to_submission(doc: dict[str, Any]) -> Submission:
     score = float(raw_score) if raw_score is not None else None
     raw_feedback = doc.get("feedback")
 
+    raw_conf = doc.get("confidenceScore")
+    if raw_conf is None:
+        raw_conf = doc.get("confidence_score")
+
     return Submission(
         id=str(doc["_id"]),
         paper_id=str(paper_id) if paper_id else "",
@@ -49,6 +53,11 @@ def _doc_to_submission(doc: dict[str, Any]) -> Submission:
         score=score,
         feedback=str(raw_feedback) if raw_feedback is not None else None,
         q_breakdown=doc.get("qBreakdown") or doc.get("q_breakdown") or [],
+        evaluation_source=doc.get("evaluationSource") or doc.get("evaluation_source"),
+        confidence_score=float(raw_conf) if raw_conf is not None else None,
+        review_flags=list(doc.get("reviewFlags") or doc.get("review_flags") or []),
+        overridden_by=str(doc.get("overriddenBy") or doc.get("overridden_by")) if (doc.get("overriddenBy") or doc.get("overridden_by")) else None,
+        overridden_at=doc.get("overriddenAt") or doc.get("overridden_at"),
         graded_at=doc.get("gradedAt") or doc.get("graded_at"),
         created_at=doc.get("createdAt") or doc.get("created_at") or datetime.now(timezone.utc),
         updated_at=doc.get("updatedAt") or doc.get("updated_at") or datetime.now(timezone.utc),
@@ -176,6 +185,11 @@ class SubmissionRepository:
             "score": submission.score,
             "feedback": submission.feedback,
             "qBreakdown": submission.q_breakdown,
+            "evaluationSource": submission.evaluation_source,
+            "confidenceScore": submission.confidence_score,
+            "reviewFlags": submission.review_flags,
+            "overriddenBy": submission.overridden_by,
+            "overriddenAt": submission.overridden_at,
             "gradedAt": submission.graded_at,
             "createdAt": now,
             "updatedAt": now,
@@ -193,6 +207,11 @@ class SubmissionRepository:
             "score": submission.score,
             "feedback": submission.feedback,
             "qBreakdown": submission.q_breakdown,
+            "evaluationSource": submission.evaluation_source,
+            "confidenceScore": submission.confidence_score,
+            "reviewFlags": submission.review_flags,
+            "overriddenBy": submission.overridden_by,
+            "overriddenAt": submission.overridden_at,
             "gradedAt": submission.graded_at,
             "updatedAt": now,
         }

@@ -1,12 +1,16 @@
 """
 Submission service — business logic for Submissions.
-Handles submission creation, automated mock grading, deadline verification,
+Handles submission creation, deadline verification,
 marks override, and authorization.
 """
 from __future__ import annotations
 
 import logging
+import math
 from datetime import datetime, timezone
+from app.models.enrollment import EnrollmentStatus
+from app.repositories.enrollment_repository import EnrollmentRepository
+from app.utils.storage import validate_academic_attachment
 from app.models.submission import Submission, SubmissionStatus
 from app.repositories.submission_repository import SubmissionRepository
 from app.repositories.paper_repository import PaperRepository
@@ -16,7 +20,6 @@ from app.schemas.submission import (
     SubmissionDetailItem,
     QuestionBreakdownItemSchema,
 )
-from app.utils.mock_grader import grade_submission
 
 logger = logging.getLogger(__name__)
 
@@ -27,10 +30,12 @@ class SubmissionService:
         submission_repo: SubmissionRepository,
         paper_repo: PaperRepository,
         user_repo: UserRepository,
+        enrollment_repo: EnrollmentRepository,
     ) -> None:
         self._submission_repo = submission_repo
         self._paper_repo = paper_repo
         self._user_repo = user_repo
+        self._enrollment_repo = enrollment_repo
 
     def list_submissions_for_paper(self, teacher_id: str, paper_id: str) -> list[SubmissionListItem]:
         paper = self._paper_repo.find_by_id_and_teacher(paper_id, teacher_id)
@@ -61,6 +66,9 @@ class SubmissionService:
                     score=s.score,
                     status=s.status.value,
                     feedback=s.feedback,
+                    evaluationSource=s.evaluation_source,
+                    confidenceScore=s.confidence_score,
+                    reviewFlags=s.review_flags,
                     submittedAt=s.created_at.isoformat() if isinstance(s.created_at, datetime) else str(s.created_at),
                     gradedAt=s.graded_at.isoformat() if isinstance(s.graded_at, datetime) else str(s.graded_at) if s.graded_at else None,
                     filePath=s.file_path,
@@ -81,24 +89,21 @@ class SubmissionService:
             if now > dl:
                 raise ValueError("Submission deadline has passed")
 
+        enrollment = self._enrollment_repo.find_by_subject_and_student(paper.subject_id, student_id)
+        if not enrollment or enrollment.status != EnrollmentStatus.APPROVED:
+            raise PermissionError("Approved subject enrollment is required")
+
         # Duplicate check
         existing = self._submission_repo.find_by_paper_and_student(paper_id, student_id)
         if existing:
             raise FileExistsError("You have already submitted for this paper")
 
-        # Mock grading
-        graded = grade_submission(file_path, paper.title)
-
+        validate_academic_attachment(file_path, "answer", student_id)
         submission = Submission(
             id="",
             paper_id=paper_id,
             student_id=student_id,
             file_path=file_path,
-            status=SubmissionStatus.GRADED,
-            score=graded["score"],
-            feedback=graded["feedback"],
-            q_breakdown=graded["qBreakdown"],
-            graded_at=now,
         )
         return self._submission_repo.create(submission)
 
@@ -126,6 +131,9 @@ class SubmissionService:
             paperCode=paper.code,
             score=submission.score,
             feedback=submission.feedback,
+            evaluationSource=submission.evaluation_source,
+            confidenceScore=submission.confidence_score,
+            reviewFlags=submission.review_flags,
             qBreakdown=[QuestionBreakdownItemSchema(got=q["got"], full=q["full"]) for q in submission.q_breakdown],
             status=submission.status.value,
             filePath=submission.file_path,
@@ -147,8 +155,23 @@ class SubmissionService:
         if not q_breakdown:
             raise ValueError("qBreakdown must be a non-empty array")
 
+        if any(
+            not math.isfinite(q.got) or not math.isfinite(q.full)
+            or q.full <= 0 or not 0 <= q.got <= q.full
+            for q in q_breakdown
+        ):
+            raise ValueError("Marks must be between zero and the positive question maximum")
+
         total = sum(q.got for q in q_breakdown)
-        score = round((total / (len(q_breakdown) * 10)) * 100)
+        full = sum(q.full for q in q_breakdown)
+        score = round((total / full) * 100)
+        now = datetime.now(timezone.utc)
+        if submission.status != SubmissionStatus.GRADED:
+            submission.graded_at = now
+        submission.status = SubmissionStatus.GRADED
+        submission.evaluation_source = "teacher_override"
+        submission.overridden_by = teacher_id
+        submission.overridden_at = now
 
         submission.q_breakdown = [{"got": q.got, "full": q.full} for q in q_breakdown]
         submission.score = score

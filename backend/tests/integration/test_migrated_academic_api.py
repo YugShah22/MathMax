@@ -187,7 +187,28 @@ def test_enrollment_flow(client: TestClient, teacher_auth: dict[str, str], stude
     assert approved_sub[0]["teacherName"] == "Prof Euler"
 
 
-# ── Submissions & Mock Grader ────────────────────────────────────────────────
+# ── Submissions & Manual Review ────────────────────────────────────────────────
+
+def upload_fixture(client, auth, filename, kind="answer"):
+    response = client.post(
+        "/api/v1/upload",
+        files={"file": (filename, b"%PDF-1.4 test upload", "application/pdf")},
+        data={"type": kind},
+        headers=auth,
+    )
+    assert response.status_code == 201
+    return response.json()["filePath"]
+
+
+def approve_fixture_enrollment(client, teacher_auth, student_auth, join_code):
+    response = client.post("/api/v1/enrollments", json={"joinCode": join_code}, headers=student_auth)
+    assert response.status_code == 201
+    enrollment_id = response.json()["enrollment"]["id"]
+    response = client.patch(
+        f"/api/v1/enrollments/{enrollment_id}", json={"status": "approved"}, headers=teacher_auth
+    )
+    assert response.status_code == 200
+
 
 def test_submission_and_grading_flow(
     client: TestClient, teacher_auth: dict[str, str], student_auth: dict[str, str]
@@ -216,14 +237,17 @@ def test_submission_and_grading_flow(
     # Student submits answer sheet
     res = client.post(
         "/api/v1/submissions",
-        json={"paperId": paper_id, "filePath": "uploads/answer/ada_physics.pdf"},
+        json={"paperId": paper_id, "filePath": upload_fixture(client, student_auth, "ada_physics.pdf")},
         headers=student_auth,
     )
     assert res.status_code == 201
     sub_res = res.json()["submission"]
-    assert sub_res["status"] == "graded"
-    assert 0 <= sub_res["score"] <= 100
-    assert len(sub_res["qBreakdown"]) == 10
+    assert sub_res["status"] == "submitted"
+    assert sub_res["score"] is None
+    assert sub_res["feedback"] is None
+    assert sub_res["evaluationSource"] is None
+    assert sub_res["qBreakdown"] == []
+    assert client.get("/api/v1/results", headers=student_auth).json()["results"] == []
     submission_id = sub_res["id"]
 
     # Student deadline list now shows submitted=True with score
@@ -255,14 +279,18 @@ def test_submission_and_grading_flow(
     assert res.json()["submission"]["student"] == "Ada Lovelace"
 
     # Teacher overrides question marks
-    override = [{"got": 10, "full": 10} for _ in range(10)]
+    override = [{"got": 6, "full": 8}, {"got": 3, "full": 4}]
     res = client.patch(
         f"/api/v1/submissions/{submission_id}/marks",
         json={"qBreakdown": override},
         headers=teacher_auth,
     )
     assert res.status_code == 200
-    assert res.json()["submission"]["score"] == 100
+    assert res.json()["submission"]["score"] == 75
+    assert res.json()["submission"]["evaluationSource"] == "teacher_override"
+    result = client.get("/api/v1/results", headers=student_auth).json()["results"][0]
+    assert result["qBreakdown"] == override
+    assert result["evaluationSource"] == "teacher_override"
 
 
 def test_submission_deadline_passed_rejected(
@@ -292,14 +320,16 @@ def test_reevaluation_flow(
 ):
     # Setup: subject + paper + submission
     res = client.post("/api/v1/subjects", json={"name": "Geometry", "color": "#ec4899"}, headers=teacher_auth)
-    sub_id = res.json()["subject"]["id"]
+    subject = res.json()["subject"]
+    sub_id = subject["id"]
+    approve_fixture_enrollment(client, teacher_auth, student_auth, subject["joinCode"])
     dl = (datetime.now(timezone.utc) + timedelta(days=5)).isoformat()
     res = client.post("/api/v1/papers", json={"subjectId": sub_id, "title": "Trig Exam", "deadline": dl}, headers=teacher_auth)
     paper_id = res.json()["paper"]["id"]
 
     res = client.post(
         "/api/v1/submissions",
-        json={"paperId": paper_id, "filePath": "uploads/answer/geom.pdf"},
+        json={"paperId": paper_id, "filePath": upload_fixture(client, student_auth, "geom.pdf")},
         headers=student_auth,
     )
     submission_id = res.json()["submission"]["id"]
@@ -351,16 +381,25 @@ def test_results_and_analytics(
 ):
     # Create subject + paper + submission
     res = client.post("/api/v1/subjects", json={"name": "Statistics", "color": "#8b5cf6"}, headers=teacher_auth)
-    sub_id = res.json()["subject"]["id"]
+    subject = res.json()["subject"]
+    sub_id = subject["id"]
+    approve_fixture_enrollment(client, teacher_auth, student_auth, subject["joinCode"])
     dl = (datetime.now(timezone.utc) + timedelta(days=5)).isoformat()
     res = client.post("/api/v1/papers", json={"subjectId": sub_id, "title": "Hypothesis Testing", "deadline": dl}, headers=teacher_auth)
     paper_id = res.json()["paper"]["id"]
 
-    client.post(
+    submitted = client.post(
         "/api/v1/submissions",
-        json={"paperId": paper_id, "filePath": "uploads/answer/stats.pdf"},
+        json={"paperId": paper_id, "filePath": upload_fixture(client, student_auth, "stats.pdf")},
         headers=student_auth,
     )
+    submission_id = submitted.json()["submission"]["id"]
+    marks = client.patch(
+        f"/api/v1/submissions/{submission_id}/marks",
+        json={"qBreakdown": [{"got": 8, "full": 10}]},
+        headers=teacher_auth,
+    )
+    assert marks.status_code == 200
 
     # Student results
     res = client.get("/api/v1/results", headers=student_auth)
@@ -408,7 +447,7 @@ def test_cascading_deletion(
     sub_id = sub_data["id"]
     join_code = sub_data["joinCode"]
 
-    client.post("/api/v1/enrollments", json={"joinCode": join_code}, headers=student_auth)
+    approve_fixture_enrollment(client, teacher_auth, student_auth, join_code)
 
     dl = (datetime.now(timezone.utc) + timedelta(days=5)).isoformat()
     res = client.post("/api/v1/papers", json={"subjectId": sub_id, "title": "Graph Theory", "deadline": dl}, headers=teacher_auth)
@@ -416,7 +455,7 @@ def test_cascading_deletion(
 
     res = client.post(
         "/api/v1/submissions",
-        json={"paperId": paper_id, "filePath": "uploads/answer/graph.pdf"},
+        json={"paperId": paper_id, "filePath": upload_fixture(client, student_auth, "graph.pdf")},
         headers=student_auth,
     )
     submission_id = res.json()["submission"]["id"]
@@ -503,7 +542,7 @@ def test_optional_deadline_and_contract_fields(
     # Student can submit when deadline is None
     sub_res = client.post(
         "/api/v1/submissions",
-        json={"paperId": paper["id"], "filePath": "uploads/answer/topo_ans.pdf"},
+        json={"paperId": paper["id"], "filePath": upload_fixture(client, student_auth, "topo_ans.pdf")},
         headers=student_auth,
     )
     assert sub_res.status_code == 201
@@ -514,20 +553,21 @@ def test_optional_deadline_and_contract_fields(
     dl_item = [d for d in dl_items if d["id"] == paper["id"]][0]
     assert dl_item["subjectId"] == sub["id"]
     assert dl_item["submissionId"] == submission_id
-    assert dl_item["submissionStatus"] == "graded"
-    assert len(dl_item["qBreakdown"]) == 10
+    assert dl_item["submissionStatus"] == "submitted"
+    assert dl_item["qBreakdown"] == []
 
     # Teacher sets then clears deadline and persists solutionPath
     future_dl = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat()
     client.patch(f"/api/v1/papers/{paper['id']}", json={"deadline": future_dl}, headers=teacher_auth)
+    solution_path = upload_fixture(client, teacher_auth, "sol.pdf", "solution")
     cleared = client.patch(
         f"/api/v1/papers/{paper['id']}",
-        json={"deadline": None, "solutionPath": "uploads/solution/sol.pdf"},
+        json={"deadline": None, "solutionPath": solution_path},
         headers=teacher_auth,
     )
     assert cleared.status_code == 200
     assert cleared.json()["paper"]["deadline"] is None
-    assert cleared.json()["paper"]["solutionPath"] == "uploads/solution/sol.pdf"
+    assert cleared.json()["paper"]["solutionPath"] == solution_path
 
 
 def test_cross_user_authorization_and_download_access(
@@ -580,6 +620,20 @@ def test_cross_user_authorization_and_download_access(
         json={"submissionId": submission_id, "question": "Q2", "reason": "Check proof"},
         headers=student_auth,
     ).json()["reevaluation"]["id"]
+
+    other_subject = client.post(
+        "/api/v1/subjects", json={"name": "Own subject", "color": "#7c3aed"}, headers=other_teacher_auth
+    ).json()["subject"]
+    assert client.post(
+        "/api/v1/papers",
+        json={"subjectId": other_subject["id"], "title": "Invalid attachment", "qpPath": qp_path},
+        headers=other_teacher_auth,
+    ).status_code == 400
+    assert client.post(
+        "/api/v1/submissions",
+        json={"paperId": paper["id"], "filePath": ans_path},
+        headers=other_student_auth,
+    ).status_code == 403
 
     # Teacher B cannot read/update/delete Teacher A's subject, paper, submission, enrollment, reevaluation, analytics, CSV
     assert client.patch(f"/api/v1/subjects/{sub['id']}", json={"name": "Hijack"}, headers=other_teacher_auth).status_code == 404
@@ -638,6 +692,7 @@ def test_paper_and_subject_deletion_cleans_reevals_and_files(
 
     # Teacher A creates subject + 2 papers + submissions + reevaluations + files
     sub = client.post("/api/v1/subjects", json={"name": "Combinatorics", "color": "#f59e0b"}, headers=teacher_auth).json()["subject"]
+    approve_fixture_enrollment(client, teacher_auth, student_auth, sub["joinCode"])
     qp1 = client.post(
         "/api/v1/upload",
         files={"file": ("p1.pdf", io.BytesIO(b"%PDF-1.4 p1"), "application/pdf")},
@@ -668,7 +723,7 @@ def test_paper_and_subject_deletion_cleans_reevals_and_files(
     ).json()["submission"]["id"]
     s2_id = client.post(
         "/api/v1/submissions",
-        json={"paperId": p2["id"], "filePath": "uploads/answer/a2.pdf"},
+        json={"paperId": p2["id"], "filePath": upload_fixture(client, student_auth, "a2.pdf")},
         headers=student_auth,
     ).json()["submission"]["id"]
 
@@ -747,6 +802,7 @@ def test_teacher_list_endpoints_isolate_records_across_teachers(
     # Teacher A creates subject, enrollment, paper, submission, reevaluation
     sub_a = client.post("/api/v1/subjects", json={"name": "Teacher A Algebra", "color": "#7c3aed"}, headers=teacher_auth).json()["subject"]
     enr_a = client.post("/api/v1/enrollments", json={"joinCode": sub_a["joinCode"]}, headers=student_auth).json()["enrollment"]
+    assert client.patch(f"/api/v1/enrollments/{enr_a['id']}", json={"status": "approved"}, headers=teacher_auth).status_code == 200
     paper_a = client.post(
         "/api/v1/papers",
         json={"subjectId": sub_a["id"], "title": "Teacher A Quiz", "deadline": None},
@@ -754,7 +810,7 @@ def test_teacher_list_endpoints_isolate_records_across_teachers(
     ).json()["paper"]
     subm_a = client.post(
         "/api/v1/submissions",
-        json={"paperId": paper_a["id"], "filePath": "uploads/answer/ta_sub.pdf"},
+        json={"paperId": paper_a["id"], "filePath": upload_fixture(client, student_auth, "ta_sub.pdf")},
         headers=student_auth,
     ).json()["submission"]
     reeval_a = client.post(

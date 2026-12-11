@@ -22,6 +22,8 @@ from app.schemas.paper import (
 )
 from app.services.paper_service import PaperService, format_date_ymd, format_deadline_iso
 
+from app.utils.storage import validate_academic_attachment
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/papers", tags=["Papers"])
@@ -49,6 +51,8 @@ def create_paper(
 ) -> PaperDetailResponse:
     """Teacher: create a paper with auto-generated unique code."""
     try:
+        validate_academic_attachment(payload.qpPath, "qp", current_user.id)
+        validate_academic_attachment(payload.solutionPath, "solution", current_user.id)
         paper = service.create_paper(
             current_user.id,
             payload.subjectId,
